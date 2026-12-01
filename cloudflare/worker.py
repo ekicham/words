@@ -281,7 +281,9 @@ class Learner(DurableObject):
                       '/api/phonetics':lesson.overview, '/api/phonetics/config':lesson.service}
             if path in routes:
                 result = routes[path]()
-                if path == '/api/bootstrap': result.update(cloud=True, native_voice=False)
+                if path == '/api/bootstrap':
+                    result.update(cloud=True, native_voice=False,
+                                  practice_ads_enabled=setting(self.env, 'PRACTICE_ADS_ENABLED') == '1')
                 return result
             if path == '/api/completed-words': return app.completed_words(query.get('scope',['all'])[0])
             if path == '/api/words': return app.vocabulary(query.get('book_id',[''])[0])

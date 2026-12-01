@@ -63,3 +63,14 @@
   .sidebar nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .sidebar nav button { width: 100%; min-width: 0; }
 }
+
+.practice-ad {
+  display: none;
+  width: min(920px, calc(100% - 32px));
+  margin: 8px auto 24px;
+}
+.practicing:not(.focus-mode) .practice-ad { display: block; }
+.practice-ad ins { display: block; }
+.practicing .practice-ad:has(ins[data-ad-status="unfilled"]) { display: none; }
+.practice-ad-label { margin: 0; color: var(--muted); font-size: 13px; }
+.practice-ad-label:last-child { margin-top: 12px; }
