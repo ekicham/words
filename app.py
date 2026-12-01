@@ -92,6 +92,14 @@ def earned_stars(item):
     return 2 if item['hinted'] else 10 if item['tries'] == 1 else 6 if item['tries'] == 2 else 4
 
 
+def earned_total(db, *, has_result=True):
+    # Older records before per-item outcomes only advanced the session position.
+    completed = "(i.position<s.position OR i.result!='')" if has_result else "i.position<s.position"
+    rows = db.execute('''SELECT i.solved,i.tries,i.hinted FROM items i
+        JOIN sessions s ON s.id=i.session_id WHERE i.solved=1 AND ''' + completed)
+    return sum(earned_stars(row) for row in rows)
+
+
 class App:
     def __init__(self, path, now=time.time, seed=True, *, resources=None, day_offset_hours=None, lesson_factory=Phonetics):
         self.path, self.now = Path(path), now
@@ -507,8 +515,7 @@ class App:
             return self._completed_words(db, scope)
 
     def _wallet(self, db):
-        earned = sum(earned_stars(r) for r in db.execute('''SELECT i.solved,i.tries,i.hinted FROM items i
-            JOIN sessions s ON s.id=i.session_id WHERE (i.position<s.position OR i.result!='') AND i.solved=1'''))
+        earned = earned_total(db)
         spent = db.execute('SELECT COALESCE(SUM(cost),0) FROM rewards').fetchone()[0]
         return dict(earned=earned, spent=spent, available=earned-spent)
 

@@ -13,8 +13,8 @@ class Client:
     def __init__(self):
         self.jar=http.cookiejar.CookieJar()
         self.opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),urllib.request.HTTPCookieProcessor(self.jar))
-    def call(self,path,body=None,origin=BASE,headers=None):
-        h={'Origin':origin,**(headers or {})}
+    def call(self,path,body=None,origin=None,headers=None):
+        h={'Origin':origin if origin is not None else BASE,**(headers or {})}
         if body is not None:h['Content-Type']='application/json'
         req=urllib.request.Request(BASE+path,data=json.dumps(body).encode() if body is not None else None,headers=h)
         try:r=self.opener.open(req,timeout=60)
@@ -36,6 +36,8 @@ def run():
     a,b=Client(),Client()
     check_login_assets(a)
     assert a.call('/api/bootstrap')[0]==401
+    assert a.call('/api/leaderboard')[0]==401
+    assert a.call('/api/auth/me')[0]==401
     assert a.call('/api/auth/register',{},origin='https://evil.example')[0]==403
     names=['test-'+secrets.token_hex(5) for _ in range(2)]
     password='test-password-'+secrets.token_hex(10)
@@ -43,6 +45,21 @@ def run():
         status,data,h=client.call('/api/auth/register',dict(username=name,password=password,invitation=invitation))
         assert status==200,(status,data)
         assert 'HttpOnly' in h['Set-Cookie'] and 'SameSite=Strict' in h['Set-Cookie']
+    first, second = a.ok('/api/auth/me'), b.ok('/api/auth/me')
+    assert first['display_name'] == names[0] and second['display_name'] == names[1]
+    assert a.call('/api/auth/me', {'display_name': 'x' * 25})[0] == 400
+    assert a.call('/api/auth/me', {'display_name': '小岛', 'user_id': second['user_id']},
+                  origin='https://evil.example')[0] == 403
+    display_name = '小岛-' + names[0][-6:]
+    updated = a.ok('/api/auth/me', {'display_name': '  '+display_name+'  ', 'user_id': second['user_id']})
+    assert updated['user_id'] == first['user_id'] and updated['display_name'] == display_name
+    assert b.ok('/api/auth/me')['display_name'] == names[1]
+    tied = a.ok('/api/leaderboard')['entries']
+    mine = next(row for row in tied if row['is_self'])
+    other = next(row for row in b.ok('/api/leaderboard')['entries'] if row['is_self'])
+    assert mine['points'] == other['points'] == 0 and mine['rank'] == other['rank']
+    assert all(set(row) == {'rank', 'display_name', 'points', 'is_self'} for row in tied)
+    assert other['display_name'].startswith('学员 ') and names[1] not in json.dumps(tied)
     aa,bb=a.ok('/api/bootstrap'),b.ok('/api/bootstrap')
     assert len(aa['books'])==17 and aa['summary']['stars']==0
     assert aa['cloud'] and not aa['native_voice']
@@ -62,6 +79,12 @@ def run():
     assert a.call('/api/session/'+sid+'/answer',{**answer,'answer':'bad'})[0]==400
     assert a.ok('/api/completed-words')['total']==1
     assert b.ok('/api/completed-words')['total']==0
+    ranked = b.ok('/api/leaderboard')['entries']
+    leader = next(row for row in ranked if row['display_name'] == display_name)
+    learner = next(row for row in ranked if row['is_self'])
+    assert leader['rank'] < learner['rank'] and leader['points'] == 10 and learner['points'] == 0
+    assert a.ok('/api/auth/me', {'display_name': ''})['display_name'] == names[0]
+    assert next(row for row in a.ok('/api/leaderboard')['entries'] if row['is_self'])['display_name'].startswith('学员 ')
     a.ok('/api/session/'+sid+'/finish',dict(position=1,request_id='finish-one'))
     assert a.ok('/api/session/'+sid+'/report')['first_correct']==1
     speech=a.ok('/api/audio/'+str(s['current']['word_id']))

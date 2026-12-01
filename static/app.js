@@ -70,18 +70,23 @@ function recommendedBook(province){
   return matches(current)?current:data.books.find(b=>matches(b)&&b.publisher===current.publisher)||data.books.find(matches);
 }
 function header(title){
-  const names={phonetics:'音标学习',home:'单词探险',practice:'正在探险',report:'探险报告',mistakes:'错词巩固',history:'学习足迹',library:'我的词库',vocabulary:'教材词表',settings:'设置',completed:'累计已完成',today:'今日已完成',rewards:'亲子幸运转盘'};
+  const names={phonetics:'音标学习',home:'单词探险',practice:'正在探险',report:'探险报告',mistakes:'错词巩固',history:'学习足迹',ranking:'积分排行榜',library:'我的词库',vocabulary:'教材词表',settings:'设置',completed:'累计已完成',today:'今日已完成',rewards:'亲子幸运转盘'};
   document.body.classList.toggle('practicing',route==='practice');
   $('#breadcrumb').textContent=`我的学习 / ${title || names[route]}`;
   document.querySelectorAll('[data-nav]').forEach(b=>{const selected=b.dataset.nav===route || (['practice','report','completed','today','rewards'].includes(route)&&b.dataset.nav==='home') || (route==='vocabulary'&&b.dataset.nav==='library');b.classList.toggle('selected',selected);if(selected)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
-  $('#mistake-count').textContent=data.summary.mistakes;
+  $('#mistake-count').textContent=data?.summary?.mistakes ?? 0;
 }
 function sync(s){ session=s;data.active=s.status==='active'?s:null;clockAt=performance.now();clockRemaining=Math.max(0,s.deadline-s.now);serverOffset=s.now*1000-Date.now();draftRevision=Math.max(s.current?.draft_revision||0,draftRevision); }
 async function refresh(){data=await api('/api/bootstrap');header();}
 async function navigate(view){
   PhoneticsUI.leave();leaveFocus();stopVoice();route=view;header();
   try{
+    if(view==='ranking'){
+      window.scrollTo(0,0);
+      return await renderRanking();
+    }
     await refresh();
+    if(route!==view)return;
     if(view==='phonetics')await PhoneticsUI.mount();
     if(view==='home')renderHome();
     if(view==='history')renderHistory();
@@ -334,6 +339,53 @@ function renderHistory(){
   const recent=history.slice(0,8).reverse();const max=Math.max(1,...recent.map(r=>r.solved));
   main.innerHTML+=`<section class="card"><h3>最近 ${recent.length} 次 · 成功拼写词数</h3><div class="history-chart" aria-label="近期完成单词数量">${recent.map(r=>`<div class="chart-column"><span>${r.solved}</span><div class="bar" style="height:${r.solved/max*90}px"></div><small>${new Date(r.started*1000).toLocaleDateString('zh-CN',{month:'numeric',day:'numeric'})}</small></div>`).join('')}</div><div class="table-wrap"><table><thead><tr><th>练习时间 / 教材</th><th>首轮首次正确率</th><th>收获</th><th></th></tr></thead><tbody>${history.map(r=>`<tr><td><strong>${date(r.started)}</strong><small>${esc(r.book.title)} · ${practiceNames[r.practice_type]}${r.mode==='review'?' · 错词重练':''}</small></td><td>${pct(r.first_correct,r.attempted)}</td><td>${r.solved} 词 · ${r.stars} 星</td><td><button class="plain" data-report="${r.id}">看报告 →</button></td></tr>`).join('')}</tbody></table></div></section>`;
 }
+async function renderRanking(){
+  main.innerHTML=`
+    <div class="page-heading">
+      <div>
+        <h1 id="cloud-ranking-title" tabindex="-1">积分排行榜</h1>
+        <p>按累计获得的星星排名。同分并列，抽奖不会扣减排名积分。</p>
+      </div>
+      <button class="secondary" type="button" id="cloud-ranking-refresh">刷新榜单</button>
+    </div>
+    <section class="card" aria-labelledby="cloud-ranking-title">
+      <p id="cloud-ranking-status" role="status"></p>
+      <div class="cloud-rank-table" hidden>
+        <table aria-label="积分排名">
+          <thead><tr><th scope="col">名次</th><th scope="col">姓名</th><th scope="col">积分</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>`;
+  const status=$('#cloud-ranking-status'), refreshButton=$('#cloud-ranking-refresh');
+  const table=$('.cloud-rank-table'), rows=table.querySelector('tbody');
+
+  async function loadRanking(){
+    if(refreshButton.disabled)return;
+    refreshButton.disabled=true;
+    status.textContent='正在读取积分…';
+    table.hidden=true;
+    try{
+      const {entries}=await api('/api/leaderboard');
+      rows.innerHTML=entries.map(row=>`
+        <tr class="${row.is_self?'current-learner':''}">
+          <td>${esc(row.rank)}</td>
+          <td>${esc(row.display_name)}${row.is_self?' <small>（你）</small>':''}</td>
+          <td>${esc(row.points)}</td>
+        </tr>`).join('');
+      table.hidden=!entries.length;
+      status.textContent=entries.length?'':'暂时没有排名。';
+    }catch(error){
+      status.textContent=error.name==='AbortError'?'榜单加载超时，请刷新重试。':(error.message||'榜单暂时无法加载。');
+    }finally{
+      refreshButton.disabled=false;
+    }
+  }
+
+  refreshButton.addEventListener('click',loadRanking);
+  $('#cloud-ranking-title').focus({preventScroll:true});
+  await loadRanking();
+}
 const samePrize=(a,b)=>['name','icon','detail'].every(key=>a?.[key]===b?.[key]);
 function prizeWheel(prizes, index=0){
   const colors=['#e2eeff','#e3f3e9','#fff0dd','#f4e6fa','#def2f5','#fff2cc','#eae6fc','#fbe4ea'];
@@ -539,4 +591,4 @@ setInterval(async()=>{
 },300);
 document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'){renderClock();if(route==='home'&&$('#daily-quote'))$('#daily-quote').innerHTML=dailyQuoteMarkup();if(session?.status==='active'&&!busy){try{await refreshSession();}catch{}}}});
 renderClock();setInterval(renderClock,1000);
-(async()=>{try{await refresh();renderHome();if(!prefs.province&&!prefs.locationChecked)locate();}catch(error){main.innerHTML=`<div class="card empty"><h2>暂时无法连接词屿</h2><p>${esc(error.message)}<br>请确认启动窗口仍在运行，然后刷新页面。</p></div>`;}})();
+(async()=>{try{await refresh();if(route==='home'){renderHome();if(!prefs.province&&!prefs.locationChecked)locate();}}catch(error){if(route!=='home')return;main.innerHTML=`<div class="card empty"><h2>暂时无法连接词屿</h2><p>${esc(error.message)}<br>请确认启动窗口仍在运行，然后刷新页面。</p></div>`;}})();

@@ -2,16 +2,18 @@
 import asyncio
 import base64
 import hmac
+import hashlib
 import json
 import re
 import secrets
 import time
+import unicodedata
 from urllib.parse import urlparse, parse_qs
 
 from workers import WorkerEntrypoint, DurableObject, Response
 from js import Object, Response as JSResponse, fetch as js_fetch
 from pyodide.ffi import to_js
-from app import App, province_from_geo
+from app import App, earned_total, province_from_geo
 from phonetics import Phonetics, ENGINE, NOTICE, signed_request, parse_assessment
 from resources import RESOURCES
 from storage import Connection, database
@@ -106,7 +108,8 @@ class Default(WorkerEntrypoint):
             if path.startswith('/api/'):
                 return reply({'error': '请先登录'}, 401)
             return Response('', status=302, headers={'Location': '/login.html', 'Cache-Control': 'no-store'})
-        if path == '/api/auth/me': return reply({'user_id': uid})
+        if path in ('/api/auth/me', '/api/leaderboard'):
+            return await stub(self.env.ACCOUNTS, 'directory-v1').fetch(request)
         if path == '/api/location':
             cf = getattr(request, 'cf', None)
             geo = cf.to_py() if cf else {}
@@ -123,6 +126,8 @@ class Accounts(DurableObject):
         self.db.executescript('''CREATE TABLE IF NOT EXISTS accounts(
           username TEXT PRIMARY KEY, uid TEXT UNIQUE NOT NULL, salt TEXT NOT NULL,
           password_hash TEXT NOT NULL, created REAL NOT NULL);
+          CREATE TABLE IF NOT EXISTS profiles(
+            uid TEXT PRIMARY KEY REFERENCES accounts(uid), display_name TEXT NOT NULL);
           CREATE TABLE IF NOT EXISTS limits(key TEXT PRIMARY KEY, start REAL NOT NULL, attempts INTEGER NOT NULL);''')
 
     def attempt(self, ip):
@@ -133,7 +138,76 @@ class Accounts(DurableObject):
         self.db.execute('INSERT INTO limits VALUES(?,?,1) ON CONFLICT(key) DO UPDATE SET attempts=attempts+1', (ip, now))
         return True
 
+    def profile(self, uid):
+        row = self.db.execute(
+            "SELECT a.username, COALESCE(p.display_name,'') AS public_name "
+            "FROM accounts a LEFT JOIN profiles p ON p.uid=a.uid WHERE a.uid=?", (uid,)
+        ).fetchone()
+        if row is None:
+            return None
+        return dict(user_id=uid, display_name=row['public_name'] or row['username'],
+                    public_name=row['public_name'])
+
+    async def ranking(self, uid):
+        rows = self.db.execute(
+            "SELECT a.uid, p.display_name FROM accounts a LEFT JOIN profiles p ON p.uid=a.uid "
+            "ORDER BY a.created, a.uid LIMIT 1000"
+        ).fetchall()
+        # One internal call per learner, plus the call to this directory.
+        if len(rows) > 999:
+            return reply({'error': '账号数量已超过当前排行榜的处理上限'}, 503)
+
+        async def score(row):
+            response = await stub(self.env.LEARNERS, row['uid']).fetch('https://wordisle.invalid/internal/score')
+            if not response.ok:
+                raise RuntimeError('Learner score unavailable')
+            return json.loads(await response.text())['points']
+
+        scores = []
+        for offset in range(0, len(rows), 4):
+            scores.extend(await asyncio.gather(*(score(row) for row in rows[offset:offset+4])))
+        ordered = sorted(zip(rows, scores), key=lambda item: -item[1])
+        entries = []
+        rank, previous_points = 0, None
+        for position, (row, points) in enumerate(ordered, 1):
+            if points != previous_points:
+                rank, previous_points = position, points
+            public_name = row['display_name'] or '学员 '+hashlib.sha256(row['uid'].encode()).hexdigest()[:8].upper()
+            entries.append(dict(rank=rank, display_name=public_name, points=points, is_self=row['uid'] == uid))
+        return reply({'entries': entries})
+
+    async def account_request(self, request, path):
+        uid = verify_session(token_from(request), setting(self.env, 'AUTH_SECRET'))
+        profile = self.profile(uid) if uid else None
+        if profile is None:
+            return reply({'error': '请先登录'}, 401)
+        if path == '/api/leaderboard' and request.method == 'GET':
+            return await self.ranking(uid)
+        if path == '/api/auth/me' and request.method == 'GET':
+            return reply(profile)
+        if path == '/api/auth/me' and request.method == 'POST':
+            data = await body_json(request, 1024)
+            value = data.get('display_name')
+            if not isinstance(value, str):
+                return reply({'error': '请输入姓名或昵称'}, 400)
+            name = unicodedata.normalize('NFC', value).strip()
+            if len(name) > 24 or any(unicodedata.category(char) in ('Cc', 'Cf', 'Cs') for char in name):
+                return reply({'error': '姓名最多 24 个字符，且不能包含控制字符'}, 400)
+            self.db.execute(
+                'INSERT INTO profiles(uid, display_name) VALUES(?,?) '
+                'ON CONFLICT(uid) DO UPDATE SET display_name=excluded.display_name', (uid,name))
+            return reply(self.profile(uid))
+        return reply({'error': '不支持的请求方式'}, 405)
+
     async def fetch(self, request):
+        path = urlparse(request.url).path
+        if path in ('/api/auth/me', '/api/leaderboard'):
+            try:
+                return await self.account_request(request, path)
+            except (ValueError, TypeError):
+                return reply({'error': '资料请求格式无效'}, 400)
+            except Exception:
+                return reply({'error': '暂时无法完成请求，请稍后重试'}, 503)
         try:
             if not self.ctx.storage.transactionSync(lambda: self.attempt(request.headers.get('CF-Connecting-IP') or 'local')):
                 return reply({'error': '尝试过于频繁，请 15 分钟后重试'}, 429)
@@ -143,7 +217,7 @@ class Accounts(DurableObject):
             password = data.get('password', '')
             if not valid_account(username, password):
                 return reply({'error': '账号须为 3–32 位小写字母、数字、下划线或连字符；密码须为 12–128 字符。'}, 400)
-            registering = urlparse(request.url).path.endswith('/register')
+            registering = path.endswith('/register')
             if registering:
                 invitation = setting(self.env, 'REGISTRATION_CODE')
                 supplied = data.get('invitation', '')
@@ -195,7 +269,7 @@ class CloudApp(App):
 class Learner(DurableObject):
     def __init__(self, ctx, env):
         super().__init__(ctx, env)
-        self.app = ctx.storage.transactionSync(lambda: CloudApp(ctx.storage, env))
+        self.env, self.app = env, None
 
     def dispatch(self, method, path, query, data):
         app, lesson = self.app, self.app.phonetics_lesson
@@ -234,6 +308,14 @@ class Learner(DurableObject):
     async def fetch(self, request):
         try:
             parsed = urlparse(request.url)
+            if parsed.path == '/internal/score' and request.method == 'GET':
+                db = Connection(self.ctx.storage.sql)
+                # Ranking an unused account must not create/seed its learning database.
+                columns = {row['name'] for row in db.execute('PRAGMA table_info(items)')}
+                points = earned_total(db, has_result='result' in columns) if columns else 0
+                return reply({'points': points})
+            if self.app is None:
+                self.app = self.ctx.storage.transactionSync(lambda: CloudApp(self.ctx.storage, self.env))
             data = await body_json(request) if request.method == 'POST' else {}
             match = re.fullmatch(r'/api/phonetics/tests/([a-f0-9]{32})/(assess|skip|finish|delete)', parsed.path)
             if request.method == 'POST' and match:

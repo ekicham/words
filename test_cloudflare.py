@@ -3,13 +3,26 @@ import tempfile
 import unittest
 import asyncio
 import hashlib
+import sqlite3
 import sys
 from types import SimpleNamespace
 from unittest.mock import patch
 from pathlib import Path
-from app import App, ROOT
+from app import App, ROOT, earned_total
 
 class ResourceTests(unittest.TestCase):
+    def test_score_reads_items_created_before_dictation_migration(self):
+        db = sqlite3.connect(':memory:')
+        self.addCleanup(db.close)
+        db.row_factory = sqlite3.Row
+        db.executescript("""
+            CREATE TABLE sessions (id TEXT, position INTEGER);
+            CREATE TABLE items (session_id TEXT, position INTEGER, solved INTEGER, tries INTEGER, hinted INTEGER);
+            INSERT INTO sessions VALUES ('s',2);
+            INSERT INTO items VALUES ('s',0,1,1,0), ('s',1,1,2,1), ('s',2,1,1,0);
+        """)
+        self.assertEqual(earned_total(db, has_result=False), 12)
+
     def test_injected_resources_and_china_day(self):
         resources = {
             'phonetics': {'entries': {}}, 'textbook_phonetics': {}, 'course': [],
