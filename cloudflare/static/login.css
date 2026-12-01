@@ -136,6 +136,17 @@ button:disabled { cursor: wait; opacity: .65; }
 #toggle-mode { padding: 0 8px; }
 .privacy-note { margin-top: 16px; padding-top: 15px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; line-height: 1.65; }
 
+.guide-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 700;
+  text-underline-offset: .18em;
+}
+
 @media (max-width: 760px) {
   body { padding: 20px 16px; }
   .auth-shell { grid-template-columns: minmax(0, 1fr); max-width: 500px; border-radius: 20px; }

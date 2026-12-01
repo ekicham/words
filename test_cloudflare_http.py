@@ -31,11 +31,22 @@ def check_login_assets(client):
     status, _, headers = client.call('/login.css')
     assert status == 200 and headers.get_content_type() == 'text/css', (status, headers.get_content_type())
 
+def check_public_guide(client):
+    for path in ('/guide', '/guide.html'):
+        status, content, headers = client.call(path)
+        assert status == 200 and headers.get_content_type() == 'text/html', (path, status)
+        assert '词屿家长指南'.encode() in content, (path, 'did not serve the guide')
+    status, _, headers = client.call('/guide.css')
+    assert status == 200 and headers.get_content_type() == 'text/css', (status, headers.get_content_type())
+    assert b'href="/guide.html"' in client.ok('/login.html')
+    assert client.call('/api/bootstrap')[0] == 401
+
+
 def run():
     invitation=dict(line.split('=',1) for line in Path('.dev.vars').read_text().splitlines() if '=' in line)['REGISTRATION_CODE']
     a,b=Client(),Client()
     check_login_assets(a)
-    assert a.call('/api/bootstrap')[0]==401
+    check_public_guide(a)
     assert a.call('/api/leaderboard')[0]==401
     assert a.call('/api/auth/me')[0]==401
     assert a.call('/api/auth/register',{},origin='https://evil.example')[0]==403
