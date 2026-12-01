@@ -87,7 +87,7 @@ class Default(WorkerEntrypoint):
     async def handle(self, request):
         parsed = urlparse(request.url)
         path = parsed.path
-        if path in ('/guide', '/guide.html', '/guide.css') and request.method in ('GET', 'HEAD'):
+        if path in ('/guide', '/guide.html', '/guide.css', '/privacy', '/privacy.html') and request.method in ('GET', 'HEAD'):
             return await self.env.ASSETS.fetch(request)
         secret = setting(self.env, 'AUTH_SECRET')
         if len(secret) < 32:

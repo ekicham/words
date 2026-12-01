@@ -20,7 +20,7 @@
         data-ad-format="auto"
         data-full-width-responsive="true"
         data-tag-for-age-treatment="1"></ins>
-      <p class="practice-ad-label"><a href="/guide#advertising-privacy">广告隐私说明</a></p>
+      <p class="practice-ad-label"><a href="/privacy">广告隐私说明</a></p>
     `;
     $('#main').after(panel);
 

@@ -105,9 +105,7 @@ article { padding-bottom: clamp(32px, 6vw, 68px); }
 .guide-ad:has(ins[data-ad-status="unfilled"]) { display: none; }
 
 .guide-footer {
-  padding-block: 16px 28px;
-  border-top: 1px solid var(--line);
-  color: var(--muted);
+  padding-bottom: 28px;
   font-size: 14px;
 }
 
