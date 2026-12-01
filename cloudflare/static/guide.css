@@ -100,6 +100,13 @@ article { padding-bottom: clamp(32px, 6vw, 68px); }
 .review ul { margin: 12px 0 0; padding-inline-start: 1.2em; }
 .review li + li { margin-top: 6px; }
 
+.guide-footer {
+  padding-block: 16px 28px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 14px;
+}
+
 @media (max-width: 680px) {
   .layout { width: calc(100% - 32px); }
   .guide-header { padding-block: 14px; }
