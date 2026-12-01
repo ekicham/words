@@ -5,7 +5,7 @@
 ## 从 GitHub 部署
 
 1. 登录 [Cloudflare 控制台的 Workers & Pages](https://dash.cloudflare.com/?to=%2F%3Aaccount%2Fworkers-and-pages)，先进入账号层级。侧栏通常在“构建 / Compute & AI”下。选择创建应用、连接 GitHub 仓库，选择 `ekicham/words`，创建 **Worker**。
-2. 如需部署新版登录页，选择 `feat/cloudflare` 分支，根目录保持仓库根目录。名称使用 `wordisle`；若改名，同时修改 `wrangler.jsonc` 中的 `name`。
+2. 如需部署新版登录页，选择 `feat/cloudflare` 分支，根目录保持仓库根目录。名称使用 `words`；若改名，同时修改 `wrangler.jsonc` 中的 `name`。
 3. 构建命令填写 `npm run build`，部署命令填写 `npx wrangler deploy`。平台会自动安装 npm 和 uv 依赖。需要 Node.js 22 或更高、Python 3.12 或更高及 uv；当前 Workers 构建环境提供这些工具，项目锁定 Python 工具版本。不要填写 Pages 的 `dist` 输出目录。
 4. 部署会自动创建两个 Durable Object 绑定。首次部署后，在该 Worker 的“设置 → 变量和机密”中添加下表的 **Secret**，保存并部署新版本。不要把密钥写进 GitHub 或普通前端环境变量。
 5. 打开分配的 HTTPS `workers.dev` 地址，点击“创建账号”，输入管理员提供的邀请码。每个人注册自己的账号。以后更新部署分支时，Git 集成会自动更新应用。

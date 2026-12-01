@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "build": "python3 cloudflare/build.py && uv run pywrangler sync && python3 cloudflare/prepare_runtime.py",
-    "dev": "wrangler dev",
+    "dev": "wrangler dev --name wordisle",
     "deploy": "wrangler deploy",
     "test:cloudflare": "python3 -m unittest test_cloudflare",
     "check:deploy": "wrangler deploy --dry-run"

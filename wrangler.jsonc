@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "wordisle",
+  "name": "words",
   "build": {
     "command": "npm run build",
     "watch_dir": ["cloudflare", "static", "data/books", "data/phonetics.json", "data/phonetics-course.json", "data/phonetics-media", "data/sources/official/1212001601265-phonetics.tsv", "app.py", "phonetics.py", "local_assessment.py"]
