@@ -27,9 +27,14 @@ class Client:
         assert status==200,(path,status,data)
         return data
 
+def check_login_assets(client):
+    status, _, headers = client.call('/login.css')
+    assert status == 200 and headers.get_content_type() == 'text/css', (status, headers.get_content_type())
+
 def run():
     invitation=dict(line.split('=',1) for line in Path('.dev.vars').read_text().splitlines() if '=' in line)['REGISTRATION_CODE']
     a,b=Client(),Client()
+    check_login_assets(a)
     assert a.call('/api/bootstrap')[0]==401
     assert a.call('/api/auth/register',{},origin='https://evil.example')[0]==403
     names=['test-'+secrets.token_hex(5) for _ in range(2)]

@@ -1,2 +1,64 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>登录词屿</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/style.css"><script src="/login.js" defer></script></head>
-<body style="display:block;padding:24px"><main style="max-width:460px;margin:8vh auto"><section class="card"><div class="eyebrow">WORD ISLE · 词屿</div><h1>回到你的单词岛</h1><p>登录后，在不同设备继续学习。每个账号的记录独立保存。</p><form id="login-form"><label class="field">账号<input name="username" autocomplete="username" required minlength="3" maxlength="32" pattern="[a-zA-Z0-9][a-zA-Z0-9_-]{2,31}" placeholder="3–32 位字母、数字、下划线或连字符"></label><label class="field">密码<input name="password" type="password" autocomplete="current-password" required minlength="12" maxlength="128" placeholder="至少 12 个字符"></label><label class="field" id="invitation-field" hidden>邀请码<input name="invitation" autocomplete="off" maxlength="128" placeholder="向管理员获取邀请码"></label><p id="login-status" role="status" aria-live="polite"></p><div class="button-row"><button type="submit" class="primary" id="submit-login">登录</button><button type="button" class="secondary" id="toggle-mode">创建账号</button></div></form><p class="ipa-note">请由家长协助注册并妥善保管密码。学习记录和提交的录音保存在云端；录音评测会另行征求同意。暂不支持自助找回密码。</p></section></main></body></html>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>登录词屿</title>
+  <link rel="icon" href="/favicon.svg">
+  <link rel="stylesheet" href="/login.css">
+  <script src="/login.js" defer></script>
+</head>
+<body>
+  <main class="auth-shell">
+    <section class="isle-panel" aria-label="词屿">
+      <div class="brand">
+        <img src="/favicon.svg" width="42" height="42" alt="">
+        <span>词屿<small>WORD ISLE</small></span>
+      </div>
+      <div class="word-card">
+        <p class="word-label">词屿词卡</p>
+        <div class="word-term"><strong lang="en">isle</strong><span lang="en">/aɪl/</span></div>
+        <p class="word-meaning">名词 · 小岛</p>
+        <p class="word-example" lang="en">A small isle lies off the coast.</p>
+      </div>
+    </section>
+
+    <section class="auth-panel" aria-labelledby="login-heading">
+      <header class="auth-header">
+        <h1 id="login-heading" tabindex="-1">欢迎回来</h1>
+        <p id="login-intro">登录词屿，在不同设备上继续学习。</p>
+      </header>
+
+      <form id="login-form" method="post">
+        <div class="fields">
+          <div class="field">
+            <label for="username">账号</label>
+            <input id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false"
+              required minlength="3" maxlength="32" pattern="[a-zA-Z0-9][a-zA-Z0-9_\-]{2,31}"
+              title="3–32 位字母、数字、下划线或连字符，以字母或数字开头" placeholder="输入账号">
+          </div>
+          <div class="field">
+            <label for="password">密码</label>
+            <div class="password-field">
+              <input id="password" name="password" type="password" autocomplete="current-password"
+                required minlength="12" maxlength="128" placeholder="输入密码">
+              <button type="button" id="toggle-password" aria-controls="password">显示密码</button>
+            </div>
+          </div>
+          <div class="field" id="invitation-field" hidden>
+            <label for="invitation">邀请码</label>
+            <input id="invitation" name="invitation" autocomplete="off" autocapitalize="none"
+              spellcheck="false" maxlength="128" placeholder="向管理员获取邀请码" disabled>
+          </div>
+        </div>
+
+        <p id="login-status" role="status"></p>
+        <button type="submit" id="submit-login">登录</button>
+        <p class="mode-switch"><span id="mode-hint">还没有账号？</span><button type="button" id="toggle-mode">创建账号</button></p>
+      </form>
+
+      <footer class="privacy-note">请由家长协助注册并保管密码，暂不支持自助找回。学习记录和提交的录音保存在云端，录音评测前会征求同意。</footer>
+    </section>
+  </main>
+</body>
+</html>

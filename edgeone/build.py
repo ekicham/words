@@ -24,7 +24,7 @@ for name in ('server.py','storage.py','domain.py','security.py'):
 (package/'resources.py').write_text('import json\nRESOURCES = json.loads('+repr(json.dumps(RESOURCES,ensure_ascii=False))+')\n')
 for name in ('index.html','app.js','phonetics.js','style.css','favicon.svg'):
     (public/name).write_bytes((ROOT/'static'/name).read_bytes())
-for name in ('login.html','login.js','cloud.js'):
+for name in ('login.html','login.css','login.js','cloud.js'):
     (public/name).write_bytes((ROOT/'cloudflare/static'/name).read_bytes())
 html = (public/'index.html').read_text().replace('本地教材单词练习','在线教材单词练习').replace('本机学习者','已登录学习者')
 html = html.replace('<script src="/app.js" defer></script>','<script src="/app.js" defer></script><script src="/cloud.js" defer></script>')

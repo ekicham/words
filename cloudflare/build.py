@@ -23,7 +23,7 @@ if public.exists(): shutil.rmtree(public)
 public.mkdir()
 for name in ('index.html','app.js','phonetics.js','style.css','favicon.svg'):
     shutil.copy2(ROOT/'static'/name, public/name)
-for name in ('login.html','login.js','cloud.js'):
+for name in ('login.html','login.css','login.js','cloud.js'):
     shutil.copy2(ROOT/'cloudflare/static'/name, public/name)
 html = (public/'index.html').read_text().replace('本地教材单词练习','在线教材单词练习').replace('本机学习者','已登录学习者')
 html = html.replace('<script src="/app.js" defer></script>', '<script src="/app.js" defer></script><script src="/cloud.js" defer></script>')

@@ -99,7 +99,7 @@ class Default(WorkerEntrypoint):
             return await stub(self.env.ACCOUNTS, 'directory-v1').fetch(request)
         if path == '/api/auth/logout' and request.method == 'POST':
             return reply({'ok': True}, headers={'Set-Cookie': cookie('', secure, clear=True)})
-        if path in ('/login','/login.html','/login.js','/style.css','/favicon.svg') and request.method in ('GET','HEAD'):
+        if path in ('/login','/login.html','/login.js','/login.css','/style.css','/favicon.svg') and request.method in ('GET','HEAD'):
             return await self.env.ASSETS.fetch(request)
         uid = verify_session(token_from(request), secret)
         if not uid:
