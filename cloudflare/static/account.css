@@ -48,6 +48,7 @@
   text-align: left;
   overflow-wrap: anywhere;
 }
+.cloud-rank-table td { padding-block: 4px; }
 
 .cloud-rank-table th:first-child { width: 13%; }
 .cloud-rank-table .cloud-rank-name-heading {
