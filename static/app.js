@@ -347,6 +347,62 @@ function rankingName(row){
   return `<span class="cloud-rank-name">${badge}<span>${esc(row.display_name)}${row.is_self?' <small>（你）</small>':''}</span></span>`;
 }
 
+async function playRankEntrance(table, learner) {
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  if (motion.matches) return;
+
+  const badge = new Image();
+  badge.alt = '';
+  badge.className = 'cloud-rank-entrance-badge';
+  badge.src = learner.tier.badge;
+  try {
+    await badge.decode();
+  } catch {
+    return;
+  }
+  if (route !== 'ranking' || !table.isConnected || motion.matches || $('dialog[open]')) return;
+
+  const sparks = Array.from({length: 16}, (_, index) => {
+    const angle = index * 137.5;
+    const distance = 52 + index * 29 % 89;
+    const size = 2 + index % 3;
+    const delay = index % 4 * 90;
+    return `<span style="--angle:${angle}deg;--distance:${distance}px;--size:${size}px;--delay:${delay}ms"></span>`;
+  }).join('');
+  const points = learner.points.toLocaleString('zh-CN');
+  const duration = 4600;
+  const dialog = document.createElement('dialog');
+  dialog.className = 'cloud-rank-entrance';
+  dialog.setAttribute('aria-labelledby', 'cloud-rank-entrance-title');
+  dialog.setAttribute('aria-describedby', 'cloud-rank-entrance-learner');
+  dialog.style.setProperty('--entrance-duration', `${duration}ms`);
+  dialog.innerHTML = `
+    <div class="cloud-rank-entrance-stage">
+      <form class="cloud-rank-entrance-dismiss" method="dialog">
+        <button type="submit" autofocus>跳过</button>
+      </form>
+      <div class="cloud-rank-entrance-emblem" aria-hidden="true">
+        <span class="cloud-rank-entrance-beam"></span>
+        <span class="cloud-rank-entrance-rays"></span>
+        <span class="cloud-rank-entrance-ring"></span>
+        <span class="cloud-rank-entrance-sparks">${sparks}</span>
+      </div>
+      <div class="cloud-rank-entrance-copy">
+        <h2 id="cloud-rank-entrance-title">${esc(learner.tier.name)}</h2>
+        <p id="cloud-rank-entrance-learner">${esc(learner.display_name)} · ${esc(points)} 分</p>
+      </div>
+    </div>`;
+  dialog.querySelector('.cloud-rank-entrance-emblem').append(badge);
+  table.after(dialog);
+  dialog.showModal();
+
+  const timeout = setTimeout(() => dialog.close(), duration);
+  dialog.addEventListener('close', () => {
+    clearTimeout(timeout);
+    dialog.remove();
+  }, {once: true});
+}
+
 async function renderRanking(){
   main.innerHTML=`
     <div class="page-heading">
@@ -367,6 +423,7 @@ async function renderRanking(){
     </section>`;
   const status=$('#cloud-ranking-status'), refreshButton=$('#cloud-ranking-refresh');
   const table=$('.cloud-rank-table'), rows=table.querySelector('tbody');
+  let hasLoaded = false;
 
   async function loadRanking(){
     if(refreshButton.disabled)return;
@@ -375,6 +432,7 @@ async function renderRanking(){
     table.hidden=true;
     try{
       const {entries}=await api('/api/leaderboard');
+      if (route !== 'ranking' || !table.isConnected) return;
       rows.innerHTML=entries.map(row=>`
         <tr class="${row.is_self?'current-learner':''}">
           <td>${esc(row.rank)}</td>
@@ -383,6 +441,11 @@ async function renderRanking(){
         </tr>`).join('');
       table.hidden=!entries.length;
       status.textContent=entries.length?'':'暂时没有排名。';
+      if (!hasLoaded) {
+        hasLoaded = true;
+        const learner = entries.find(row => row.is_self);
+        if (learner?.tier?.entrance) playRankEntrance(table, learner);
+      }
     }catch(error){
       status.textContent=error.name==='AbortError'?'榜单加载超时，请刷新重试。':(error.message||'榜单暂时无法加载。');
     }finally{

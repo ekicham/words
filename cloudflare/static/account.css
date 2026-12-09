@@ -76,6 +76,202 @@
 .cloud-rank-table .current-learner { background: var(--mint); font-weight: 700; }
 .cloud-rank-table small { display: inline; white-space: nowrap; }
 
+.cloud-rank-entrance {
+  width: min(640px, calc(100% - 24px));
+  max-width: none;
+  max-height: calc(100% - 24px);
+  padding: 0;
+  border: 1px solid #8b6945;
+  border-radius: 24px;
+  background: #0b1322;
+  color: #fff2d6;
+  box-shadow: 0 24px 80px #030711b3, 0 0 40px #f5a93826;
+}
+
+.cloud-rank-entrance[open],
+.cloud-rank-entrance::backdrop {
+  animation: rank-entrance-fade var(--entrance-duration) ease both;
+}
+
+.cloud-rank-entrance::backdrop {
+  background: #060b17bf;
+  backdrop-filter: blur(4px);
+}
+
+.cloud-rank-entrance-stage {
+  display: grid;
+  justify-items: center;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 48px 22px clamp(22px, 5vh, 40px);
+  text-align: center;
+  background:
+    radial-gradient(ellipse at 50% 57%, #e7842d23, transparent 55%),
+    radial-gradient(ellipse at 13% 82%, #22506e8c, transparent 65%),
+    radial-gradient(ellipse at 92% 68%, #18345799, transparent 60%),
+    linear-gradient(#0b1322, #111e2d 62%, #0a0f1a);
+}
+
+.cloud-rank-entrance-dismiss {
+  position: absolute;
+  z-index: 1;
+  top: 10px;
+  right: 12px;
+}
+
+.cloud-rank-entrance-dismiss button {
+  min-height: 44px;
+  padding: 0 15px;
+  border: 1px solid #bfa37d66;
+  border-radius: 999px;
+  background: #111b2b;
+  color: #fff0d6;
+  font-size: 14px;
+}
+
+.cloud-rank-entrance-dismiss button:hover { background: #283349; }
+
+.cloud-rank-entrance-emblem {
+  --entrance-badge-size: clamp(104px, min(28vw, 39vh), 172px);
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(360px, 100%);
+  height: calc(var(--entrance-badge-size) + 28px);
+}
+
+.cloud-rank-entrance-beam {
+  position: absolute;
+  top: -52px;
+  left: 50%;
+  width: 66%;
+  height: calc(100% + 52px);
+  transform-origin: top;
+  background: linear-gradient(90deg, transparent, #e78a3144 19%, #ffd88db3 37%,
+    #fff0c2 50%, #ffc974b3 63%, #e78a3144 81%, transparent);
+  mask-image: linear-gradient(#000, #000 52%, transparent);
+  filter: blur(6px);
+  animation: rank-entrance-beam var(--entrance-duration) ease-out both;
+}
+
+.cloud-rank-entrance-rays {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 120%;
+  aspect-ratio: 1;
+  background:
+    conic-gradient(from 8deg, transparent, #ffc3658c 12deg, transparent 31deg,
+      #fa953977 67deg, transparent 85deg, #ffe7aaad 105deg, transparent 124deg,
+      #ffb34789 170deg, transparent 185deg, #ffc47798 211deg, transparent 236deg,
+      #fa953977 261deg, transparent 276deg, #ffe7aaad 307deg, transparent 333deg),
+    radial-gradient(circle, #fff2bf, #ffb24e66 29%, transparent 60%);
+  mask-image: radial-gradient(#000 12%, #000c 30%, transparent 69%);
+  animation: rank-entrance-rays var(--entrance-duration) ease-out both;
+}
+
+.cloud-rank-entrance-ring {
+  position: absolute;
+  bottom: 5px;
+  left: 50%;
+  width: 62%;
+  height: 20%;
+  border: 1px solid #ffd68c;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #ffc46a40, transparent 75%);
+  box-shadow: 0 0 20px #ff972e66, inset 0 0 13px #ffca6177;
+  animation: rank-entrance-ring var(--entrance-duration) ease-out both;
+}
+
+.cloud-rank-entrance-sparks { position: absolute; inset: 0; }
+
+.cloud-rank-entrance-sparks > span {
+  --travel: min(var(--distance), 35vw);
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--size);
+  height: var(--size);
+  background: #ffe1a1;
+  box-shadow: 0 0 9px 1px #ffc772;
+  animation: rank-entrance-spark var(--entrance-duration) ease-out var(--delay) both;
+}
+
+.cloud-rank-entrance-badge {
+  position: relative;
+  display: block;
+  width: var(--entrance-badge-size);
+  height: var(--entrance-badge-size);
+  object-fit: contain;
+  filter: drop-shadow(0 5px 12px #030711aa) drop-shadow(0 0 18px #ffb94f66);
+  animation: rank-entrance-badge var(--entrance-duration) ease-out both;
+}
+
+.cloud-rank-entrance-copy {
+  position: relative;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  animation: rank-entrance-copy var(--entrance-duration) ease-out both;
+}
+
+.cloud-rank-entrance-copy h2 {
+  color: #ffdc95;
+  font-size: clamp(30px, 6vw, 46px);
+  font-weight: 850;
+  line-height: 1.15;
+  letter-spacing: .1em;
+  text-indent: .1em;
+  text-shadow: 0 2px 18px #c57335aa;
+}
+
+.cloud-rank-entrance-copy p { margin-top: 7px; color: #f2e5d4; }
+
+@keyframes rank-entrance-fade {
+  0%, 100% { opacity: 0; }
+  8%, 90% { opacity: 1; }
+}
+
+@keyframes rank-entrance-beam {
+  0%, 5% { opacity: 0; transform: translateX(-50%) scale(.5, .05); }
+  17% { opacity: .55; transform: translateX(-50%) scale(.74, 1); }
+  28% { opacity: .86; transform: translateX(-50%) scale(1, 1); }
+  56% { opacity: .34; }
+  79%, 100% { opacity: 0; transform: translateX(-50%) scale(.9, 1); }
+}
+
+@keyframes rank-entrance-rays {
+  0%, 14% { opacity: 0; transform: translate(-50%, -50%) rotate(-8deg) scale(.24); }
+  28% { opacity: .95; transform: translate(-50%, -50%) rotate(0deg) scale(1.1); }
+  53% { opacity: .46; }
+  82%, 100% { opacity: 0; transform: translate(-50%, -50%) rotate(15deg) scale(1.3); }
+}
+
+@keyframes rank-entrance-ring {
+  0%, 16% { opacity: 0; transform: translateX(-50%) scale(.35); }
+  30% { opacity: .9; transform: translateX(-50%) scale(1); }
+  78%, 100% { opacity: 0; transform: translateX(-50%) scale(1.22); }
+}
+
+@keyframes rank-entrance-spark {
+  0%, 19% { opacity: 0; transform: rotate(var(--angle)) translateX(10px) rotate(45deg) scale(.4); }
+  30% { opacity: .95; }
+  55% { opacity: .8; transform: rotate(var(--angle)) translateX(var(--travel)) rotate(45deg); }
+  82%, 100% { opacity: 0; transform: rotate(var(--angle)) translateX(calc(var(--travel) + 20px)) rotate(90deg) scale(.5); }
+}
+
+@keyframes rank-entrance-badge {
+  0%, 15% { opacity: 0; transform: translateY(-46px) scale(.64); }
+  30% { opacity: 1; transform: translateY(4px) scale(1.05); }
+  54% { transform: translateY(-9px) scale(1); }
+  84%, 100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes rank-entrance-copy {
+  0%, 29% { opacity: 0; transform: translateY(10px); }
+  46%, 100% { opacity: 1; transform: translateY(0); }
+}
+
 @media (max-width: 620px) {
   .cloud-profile .avatar { display: none; }
   .cloud-rank-table { --rank-badge-size: 36px; --rank-badge-gap: 6px; }

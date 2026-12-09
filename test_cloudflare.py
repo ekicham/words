@@ -23,6 +23,8 @@ class RankTests(unittest.TestCase):
             with self.subTest(points=points):
                 self.assertEqual(tier_for_points(points - 1), previous)
                 expected = {'name': name, 'badge': '/rank-badges/' + file + '.png'}
+                if file in ('ace', 'conqueror'):
+                    expected['entrance'] = True
                 self.assertEqual(tier_for_points(points), expected)
                 previous = expected
         self.assertEqual(tier_for_points(25000), previous)
