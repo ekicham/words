@@ -9,6 +9,23 @@ from types import SimpleNamespace
 from unittest.mock import patch
 from pathlib import Path
 from app import App, ROOT, earned_total
+from cloudflare.ranks import tier_for_points
+
+
+class RankTests(unittest.TestCase):
+    def test_inclusive_cutoffs_and_highest_tier(self):
+        thresholds = [(1200, '热血青铜', 'bronze'), (3000, '不屈白银', 'silver'),
+                      (4500, '英勇黄金', 'gold'), (6000, '坚韧铂金', 'platinum'),
+                      (7500, '不朽星钻', 'diamond'), (9000, '荣耀皇冠', 'crown'),
+                      (10000, '超级王牌', 'ace'), (15000, '无敌战神', 'conqueror')]
+        previous = None
+        for points, name, file in thresholds:
+            with self.subTest(points=points):
+                self.assertEqual(tier_for_points(points - 1), previous)
+                expected = {'name': name, 'badge': '/rank-badges/' + file + '.png'}
+                self.assertEqual(tier_for_points(points), expected)
+                previous = expected
+        self.assertEqual(tier_for_points(25000), previous)
 
 class ResourceTests(unittest.TestCase):
     def test_score_reads_items_created_before_dictation_migration(self):

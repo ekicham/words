@@ -339,12 +339,20 @@ function renderHistory(){
   const recent=history.slice(0,8).reverse();const max=Math.max(1,...recent.map(r=>r.solved));
   main.innerHTML+=`<section class="card"><h3>最近 ${recent.length} 次 · 成功拼写词数</h3><div class="history-chart" aria-label="近期完成单词数量">${recent.map(r=>`<div class="chart-column"><span>${r.solved}</span><div class="bar" style="height:${r.solved/max*90}px"></div><small>${new Date(r.started*1000).toLocaleDateString('zh-CN',{month:'numeric',day:'numeric'})}</small></div>`).join('')}</div><div class="table-wrap"><table><thead><tr><th>练习时间 / 教材</th><th>首轮首次正确率</th><th>收获</th><th></th></tr></thead><tbody>${history.map(r=>`<tr><td><strong>${date(r.started)}</strong><small>${esc(r.book.title)} · ${practiceNames[r.practice_type]}${r.mode==='review'?' · 错词重练':''}</small></td><td>${pct(r.first_correct,r.attempted)}</td><td>${r.solved} 词 · ${r.stars} 星</td><td><button class="plain" data-report="${r.id}">看报告 →</button></td></tr>`).join('')}</tbody></table></div></section>`;
 }
+function rankingName(row){
+  const tier=row.tier;
+  const badge=tier
+    ? `<img class="cloud-rank-badge" src="${esc(tier.badge)}" alt="${esc(tier.name)}" title="${esc(tier.name)}" width="36" height="36" decoding="async" loading="lazy">`
+    : '<span class="cloud-rank-badge" aria-hidden="true"></span>';
+  return `<span class="cloud-rank-name">${badge}<span>${esc(row.display_name)}${row.is_self?' <small>（你）</small>':''}</span></span>`;
+}
+
 async function renderRanking(){
   main.innerHTML=`
     <div class="page-heading">
       <div>
         <h1 id="cloud-ranking-title" tabindex="-1">积分排行榜</h1>
-        <p>按累计获得的星星排名。同分并列，抽奖不会扣减排名积分。</p>
+        <p>累计获得的每颗星计 1 分，同分并列。达 1,200 分解锁段位徽章。</p>
       </div>
       <button class="secondary" type="button" id="cloud-ranking-refresh">刷新榜单</button>
     </div>
@@ -352,7 +360,7 @@ async function renderRanking(){
       <p id="cloud-ranking-status" role="status"></p>
       <div class="cloud-rank-table" hidden>
         <table aria-label="积分排名">
-          <thead><tr><th scope="col">名次</th><th scope="col">姓名</th><th scope="col">积分</th></tr></thead>
+          <thead><tr><th scope="col">名次</th><th scope="col" class="cloud-rank-name-heading">姓名</th><th scope="col">积分</th></tr></thead>
           <tbody></tbody>
         </table>
       </div>
@@ -370,7 +378,7 @@ async function renderRanking(){
       rows.innerHTML=entries.map(row=>`
         <tr class="${row.is_self?'current-learner':''}">
           <td>${esc(row.rank)}</td>
-          <td>${esc(row.display_name)}${row.is_self?' <small>（你）</small>':''}</td>
+          <td>${rankingName(row)}</td>
           <td>${esc(row.points)}</td>
         </tr>`).join('');
       table.hidden=!entries.length;

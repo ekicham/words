@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 import shutil
+from ranks import BADGE_PATHS
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / '.cloudflare'
@@ -9,7 +10,7 @@ if OUT.exists(): shutil.rmtree(OUT)
 OUT.mkdir()
 for name in ('app.py', 'phonetics.py', 'local_assessment.py'):
     shutil.copy2(ROOT/name, OUT/name)
-for name in ('worker.py', 'storage.py', 'auth.py'):
+for name in ('worker.py', 'storage.py', 'auth.py', 'ranks.py'):
     shutil.copy2(ROOT/'cloudflare'/name, OUT/name)
 resources = {
     'phonetics': json.loads((ROOT/'data/phonetics.json').read_text()),
@@ -23,6 +24,11 @@ if public.exists(): shutil.rmtree(public)
 public.mkdir()
 for name in ('index.html','app.js','phonetics.js','style.css','favicon.svg'):
     shutil.copy2(ROOT/'static'/name, public/name)
+for path in sorted(BADGE_PATHS):
+    filename = Path(path.lstrip('/'))
+    target = public / filename
+    target.parent.mkdir(exist_ok=True)
+    shutil.copy2(ROOT / 'static' / filename, target)
 for name in ('login.html','login.css','login.js','cloud.js','guide.html','guide.css','privacy.html','account.js','account.css','practice-ad.js'):
     shutil.copy2(ROOT/'cloudflare/static'/name, public/name)
 html = (public/'index.html').read_text().replace('本地教材单词练习','在线教材单词练习').replace('本机学习者','已登录学习者')

@@ -16,6 +16,7 @@ from pyodide.ffi import to_js
 from app import App, earned_total, province_from_geo
 from phonetics import Phonetics, ENGINE, NOTICE, signed_request, parse_assessment
 from resources import RESOURCES
+from ranks import BADGE_PATHS, tier_for_points
 from storage import Connection, database
 from auth import issue_session, verify_session, valid_account, SESSION_SECONDS, PASSWORD_ITERATIONS
 from auth import webcrypto_password_hash as password_hash, encode_password_hash, password_parameters
@@ -87,6 +88,8 @@ class Default(WorkerEntrypoint):
     async def handle(self, request):
         parsed = urlparse(request.url)
         path = parsed.path
+        if path in BADGE_PATHS and request.method in ('GET', 'HEAD'):
+            return await self.env.ASSETS.fetch(request)
         if path in ('/guide', '/guide.html', '/guide.css', '/privacy', '/privacy.html') and request.method in ('GET', 'HEAD'):
             return await self.env.ASSETS.fetch(request)
         secret = setting(self.env, 'AUTH_SECRET')
@@ -175,7 +178,8 @@ class Accounts(DurableObject):
             if points != previous_points:
                 rank, previous_points = position, points
             public_name = row['display_name'] or '学员 '+hashlib.sha256(row['uid'].encode()).hexdigest()[:8].upper()
-            entries.append(dict(rank=rank, display_name=public_name, points=points, is_self=row['uid'] == uid))
+            entries.append(dict(rank=rank, display_name=public_name, points=points,
+                                tier=tier_for_points(points), is_self=row['uid'] == uid))
         return reply({'entries': entries})
 
     async def account_request(self, request, path):

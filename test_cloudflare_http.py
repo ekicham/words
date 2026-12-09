@@ -7,6 +7,7 @@ from pathlib import Path
 import secrets
 import urllib.request
 import urllib.error
+from cloudflare.ranks import BADGE_PATHS
 
 BASE = 'http://127.0.0.1:8787'
 class Client:
@@ -47,6 +48,10 @@ def run():
     a,b=Client(),Client()
     check_login_assets(a)
     check_public_guide(a)
+    for path in sorted(BADGE_PATHS):
+        status, image, headers = a.call(path)
+        assert status == 200 and headers.get_content_type() == 'image/png', (path, status)
+        assert image == Path('static' + path).read_bytes(), path
     assert a.call('/api/leaderboard')[0]==401
     assert a.call('/api/auth/me')[0]==401
     assert a.call('/api/auth/register',{},origin='https://evil.example')[0]==403
@@ -69,7 +74,8 @@ def run():
     mine = next(row for row in tied if row['is_self'])
     other = next(row for row in b.ok('/api/leaderboard')['entries'] if row['is_self'])
     assert mine['points'] == other['points'] == 0 and mine['rank'] == other['rank']
-    assert all(set(row) == {'rank', 'display_name', 'points', 'is_self'} for row in tied)
+    assert all(set(row) == {'rank', 'display_name', 'points', 'is_self', 'tier'} for row in tied)
+    assert mine['tier'] is None and other['tier'] is None
     assert other['display_name'].startswith('学员 ') and names[1] not in json.dumps(tied)
     aa,bb=a.ok('/api/bootstrap'),b.ok('/api/bootstrap')
     assert len(aa['books'])==17 and aa['summary']['stars']==0

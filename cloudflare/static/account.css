@@ -36,7 +36,11 @@
 
 #cloud-ranking-refresh { flex: 0 0 auto; }
 #cloud-ranking-status { color: var(--muted); }
-.cloud-rank-table { overflow-x: auto; }
+.cloud-rank-table {
+  --rank-badge-size: 36px;
+  --rank-badge-gap: 8px;
+  overflow-x: auto;
+}
 .cloud-rank-table table { border-collapse: collapse; width: 100%; table-layout: fixed; }
 .cloud-rank-table th, .cloud-rank-table td {
   padding: 10px 6px;
@@ -45,7 +49,23 @@
   overflow-wrap: anywhere;
 }
 
-.cloud-rank-table th:first-child { width: 17%; }
+.cloud-rank-table th:first-child { width: 13%; }
+.cloud-rank-table .cloud-rank-name-heading {
+  padding-inline-start: calc(6px + var(--rank-badge-size) + var(--rank-badge-gap));
+}
+
+.cloud-rank-name {
+  display: grid;
+  grid-template-columns: var(--rank-badge-size) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--rank-badge-gap);
+}
+.cloud-rank-badge {
+  display: block;
+  width: var(--rank-badge-size);
+  height: var(--rank-badge-size);
+  object-fit: contain;
+}
 .cloud-rank-table th:last-child { width: 23%; }
 .cloud-rank-table th:last-child, .cloud-rank-table td:last-child {
   text-align: right;
@@ -57,6 +77,8 @@
 
 @media (max-width: 620px) {
   .cloud-profile .avatar { display: none; }
+  .cloud-rank-table { --rank-badge-size: 28px; --rank-badge-gap: 6px; }
+  .cloud-rank-table th:first-child { width: 17%; }
 }
 
 @media (max-width: 400px) {
