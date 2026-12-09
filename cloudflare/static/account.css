@@ -37,7 +37,7 @@
 #cloud-ranking-refresh { flex: 0 0 auto; }
 #cloud-ranking-status { color: var(--muted); }
 .cloud-rank-table {
-  --rank-badge-size: 36px;
+  --rank-badge-size: 48px;
   --rank-badge-gap: 8px;
   overflow-x: auto;
 }
@@ -77,7 +77,7 @@
 
 @media (max-width: 620px) {
   .cloud-profile .avatar { display: none; }
-  .cloud-rank-table { --rank-badge-size: 28px; --rank-badge-gap: 6px; }
+  .cloud-rank-table { --rank-badge-size: 36px; --rank-badge-gap: 6px; }
   .cloud-rank-table th:first-child { width: 17%; }
 }
 
