@@ -22,29 +22,56 @@
   --colorful-name-on-light: linear-gradient(96deg, #a21d65 2%, #a83f46 48%, #805700 98%);
   --colorful-name-on-dark: linear-gradient(96deg, #ff76ad 2%, #ffac9f 48%, #ffe19a 98%);
   --colorful-name-gradient: var(--colorful-name-on-light);
+  --colorful-name-stroke: .38px #69414aaa;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root { --colorful-name-gradient: var(--colorful-name-on-dark); }
+  :root {
+    --colorful-name-gradient: var(--colorful-name-on-dark);
+    --colorful-name-stroke: 0 transparent;
+  }
 }
 
 .cloud-colorful-preview, .cloud-rank-entrance {
   --colorful-name-gradient: var(--colorful-name-on-dark);
+  --colorful-name-stroke: 0 transparent;
 }
 
 .cloud-colorful-name { font-weight: 700; }
 
 @supports (background-clip: text) or (-webkit-background-clip: text) {
   .cloud-colorful-name {
-    background-image: var(--colorful-name-gradient);
+    background-image:
+      linear-gradient(137deg, #fff0 20%, #fff2 33%, #fff4 39%, #fff2 43%,
+        #fffc 50%, #fff 55%, #fffa 62%, #fff3 70%, #fff0 80%),
+      var(--colorful-name-gradient);
+    background-size: 52% 100%, 100% 100%;
+    background-position: -112% 50%, 0 0;
+    background-repeat: no-repeat;
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
+    -webkit-text-stroke: var(--colorful-name-stroke);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .cloud-colorful-name { animation: colorful-name-wave 2.35s linear infinite; }
+    .cloud-rank-table .cloud-colorful-name:not([data-colorful-wave]) { animation: none; }
   }
 }
 
+@keyframes colorful-name-wave {
+  from { background-position: -112% 50%, 0 0; }
+  90%, to { background-position: 212% 50%, 0 0; }
+}
+
 @media (forced-colors: active) {
-  .cloud-colorful-name { background: none; color: CanvasText; }
+  .cloud-colorful-name {
+    background: none;
+    color: CanvasText;
+    -webkit-text-stroke-width: 0;
+    animation: none;
+  }
 }
 
 .cloud-colorful-settings {

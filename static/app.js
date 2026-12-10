@@ -81,7 +81,13 @@ function sync(s){ session=s;data.active=s.status==='active'?s:null;clockAt=perfo
 function syncColorfulName() {
   const owned = data?.colorful_name?.owned === true;
   $('.cloud-profile-name')?.classList.toggle('cloud-colorful-name', owned);
-  if (owned) $('.current-learner .cloud-ranking-display-name')?.classList.add('cloud-colorful-name');
+  if (owned && route === 'ranking') {
+    const name = $('.current-learner .cloud-ranking-display-name');
+    if (name) {
+      name.classList.add('cloud-colorful-name');
+      observeRankingWave(name);
+    }
+  }
 }
 async function refresh() {
   let next = await api('/api/bootstrap');
@@ -94,6 +100,7 @@ async function refresh() {
   header();
 }
 async function navigate(view){
+  if (route === 'ranking') rankingWaveObserver?.disconnect();
   PhoneticsUI.leave();leaveFocus();stopVoice();route=view;header();
   try{
     if(view==='ranking')return await renderRanking();
@@ -492,6 +499,17 @@ async function playRankEntrance(table, learner) {
 
 let rankingEntries = null;
 let rankingRequest = null;
+let rankingWaveObserver;
+
+function observeRankingWave(name) {
+  if (!('IntersectionObserver' in window)) return;
+  rankingWaveObserver ??= new IntersectionObserver(entries => {
+    for (const {target, isIntersecting} of entries) {
+      target.toggleAttribute('data-colorful-wave', isIntersecting);
+    }
+  });
+  rankingWaveObserver.observe(name);
+}
 
 function fetchRanking() {
   if (!rankingRequest) {
@@ -538,8 +556,10 @@ async function renderRanking() {
           <td>${esc(row.points)}</td>
         </tr>`).join('');
     if (markup !== renderedRows) {
+      rankingWaveObserver?.disconnect();
       rows.innerHTML = markup;
       renderedRows = markup;
+      rows.querySelectorAll('.cloud-colorful-name').forEach(observeRankingWave);
     }
     table.hidden = entries.length === 0;
   }
