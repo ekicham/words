@@ -20,6 +20,40 @@
 
 .cloud-ranking-link > span { color: var(--green); font-size: 17px; }
 
+.cloud-rank-guide { max-width: 1100px; margin-top: 24px; }
+
+.cloud-rank-guide-list {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cloud-rank-guide-list li {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 9px 4px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--subtle);
+  text-align: center;
+}
+
+.cloud-rank-guide-list img { display: block; width: 48px; height: 48px; object-fit: contain; }
+.cloud-rank-guide-list strong { font-size: 14px; }
+.cloud-rank-guide-list span { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+@media (min-width: 1250px) {
+  .cloud-rank-guide-list { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+}
+
+@media (max-width: 560px) {
+  .cloud-rank-guide-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 .cloud-account-dialog {
   width: min(36rem, calc(100% - 24px));
   max-width: none;
@@ -95,7 +129,8 @@
 
 .cloud-rank-entrance::backdrop {
   background: #060b17bf;
-  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 .cloud-rank-entrance-stage {

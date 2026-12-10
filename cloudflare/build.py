@@ -1,8 +1,9 @@
 """Whitelist-only build: never copy learning databases, credentials or recordings."""
 import json
+from html import escape
 from pathlib import Path
 import shutil
-from ranks import BADGE_PATHS
+from ranks import BADGE_PATHS, BADGE_PREFIX, TIERS
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / '.cloudflare'
@@ -37,6 +38,20 @@ html = html.replace('<script src="/cloud.js" defer></script>',
     '<script src="/cloud.js" defer></script><script src="/account.js" defer></script>'
     '<script src="/practice-ad.js" defer></script>')
 html = html.replace('</head>', '  <link rel="stylesheet" href="/account.css">\n</head>')
+rank_items = '\n'.join(f'''        <li>
+          <img src="{escape(BADGE_PREFIX + filename)}" width="48" height="48" alt="" loading="lazy" decoding="async">
+          <strong>{escape(name)}</strong>
+          <span>累计 {minimum:,} 分</span>
+        </li>''' for minimum, name, filename in TIERS)
+html = html.replace('</body>', f'''  <template id="cloud-rank-guide-template">
+    <section class="card cloud-rank-guide" aria-labelledby="cloud-rank-guide-heading">
+      <h2 id="cloud-rank-guide-heading">段位一览</h2>
+      <ul class="cloud-rank-guide-list" role="list">
+{rank_items}
+      </ul>
+    </section>
+  </template>
+</body>''')
 (public/'index.html').write_text(html)
 media = public/'media/phonetics'
 media.mkdir(parents=True)

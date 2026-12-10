@@ -86,18 +86,35 @@ def unit_order(word):
     return (int(number.group()) if number else 10000, word['unit'], word['id'])
 
 
+HINTED_STARS, FIRST_TRY_STARS, SECOND_TRY_STARS, LATER_TRY_STARS = 2, 10, 6, 4
+
+
 def earned_stars(item):
     if not item['solved']:
         return 0
-    return 2 if item['hinted'] else 10 if item['tries'] == 1 else 6 if item['tries'] == 2 else 4
+    if item['hinted']:
+        return HINTED_STARS
+    if item['tries'] == 1:
+        return FIRST_TRY_STARS
+    if item['tries'] == 2:
+        return SECOND_TRY_STARS
+    return LATER_TRY_STARS
 
 
 def earned_total(db, *, has_result=True):
     # Older records before per-item outcomes only advanced the session position.
     completed = "(i.position<s.position OR i.result!='')" if has_result else "i.position<s.position"
-    rows = db.execute('''SELECT i.solved,i.tries,i.hinted FROM items i
-        JOIN sessions s ON s.id=i.session_id WHERE i.solved=1 AND ''' + completed)
-    return sum(earned_stars(row) for row in rows)
+    row = db.execute('''SELECT COALESCE(SUM(CASE
+            WHEN i.hinted THEN ?
+            WHEN i.tries=1 THEN ?
+            WHEN i.tries=2 THEN ?
+            ELSE ?
+        END), 0)
+        FROM items i JOIN sessions s ON s.id=i.session_id
+        WHERE i.solved=1 AND ''' + completed,
+        (HINTED_STARS, FIRST_TRY_STARS, SECOND_TRY_STARS, LATER_TRY_STARS)
+    ).fetchone()
+    return row[0]
 
 
 class App:

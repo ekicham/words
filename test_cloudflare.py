@@ -42,6 +42,29 @@ class ResourceTests(unittest.TestCase):
         """)
         self.assertEqual(earned_total(db, has_result=False), 12)
 
+    def test_score_aggregates_only_solved_completed_items(self):
+        db = sqlite3.connect(':memory:')
+        self.addCleanup(db.close)
+        db.executescript("""
+            CREATE TABLE sessions (id TEXT, position INTEGER);
+            CREATE TABLE items (
+                session_id TEXT, position INTEGER, solved INTEGER, tries INTEGER, hinted INTEGER, result TEXT
+            );
+            INSERT INTO sessions VALUES ('s',4);
+        """)
+        self.assertEqual(earned_total(db), 0)
+        db.executescript("""
+            INSERT INTO items VALUES
+                ('s',0,1,1,0,''),
+                ('s',1,1,2,0,''),
+                ('s',2,1,3,0,''),
+                ('s',3,1,1,1,''),
+                ('s',4,1,1,0,'correct'),
+                ('s',5,1,1,0,''),
+                ('s',6,0,1,0,'wrong');
+        """)
+        self.assertEqual(earned_total(db), 32)
+
     def test_injected_resources_and_china_day(self):
         resources = {
             'phonetics': {'entries': {}}, 'textbook_phonetics': {}, 'course': [],

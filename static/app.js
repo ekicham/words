@@ -81,10 +81,7 @@ async function refresh(){data=await api('/api/bootstrap');header();}
 async function navigate(view){
   PhoneticsUI.leave();leaveFocus();stopVoice();route=view;header();
   try{
-    if(view==='ranking'){
-      window.scrollTo(0,0);
-      return await renderRanking();
-    }
+    if(view==='ranking')return await renderRanking();
     await refresh();
     if(route!==view)return;
     if(view==='phonetics')await PhoneticsUI.mount();
@@ -147,8 +144,14 @@ async function resume(){enterFocus();try{sync(await api(`/api/session/${data.act
 async function renderSettings(){
   main.innerHTML=`<div class="page-heading"><h1>设置</h1></div><section class="card settings-card"><div class="setting-row"><label for="setting-sound">朗读声音</label><input id="setting-sound" type="checkbox" role="switch" ${sound?'checked':''}></div><div class="setting-row"><label for="speech-rate">朗读语速</label><select id="speech-rate">${speechRates.map(r=>`<option value="${r}" ${r===speechRate?'selected':''}>${r}×${r<1?' 慢速':r===1?' 正常':r===1.25?' 稍快':' 快速'}</option>`).join('')}</select></div></section><div class="settings-actions">${data.active?'<button class="primary" data-action="resume">继续探险</button>':'<button class="primary" data-action="home">回到首页</button>'}</div>`;
   $('.settings-actions').insertAdjacentHTML('beforebegin',`<section class="card settings-card dictation-settings"><h2>听写设置</h2><p class="practice-note">英文听写、中文听写共用。自动保存，下次开始练习生效。</p><div class="setting-row"><label for="dictation-mode">听写模式</label><select id="dictation-mode"><option value="auto" ${prefs.dictationMode==='auto'?'selected':''}>自动模式</option><option value="manual" ${prefs.dictationMode==='manual'?'selected':''}>手动模式</option></select></div><div class="setting-row" id="dictation-duration-row" ${prefs.dictationMode==='manual'?'hidden':''}><label for="dictation-seconds">每词倒计时</label><div class="duration-control"><input id="dictation-seconds" type="number" min="1" max="300" step="1" required value="${prefs.dictationSeconds}" aria-describedby="dictation-setting-note"><span>秒</span></div></div><p class="practice-note" id="dictation-setting-note">${dictationSettingNote()}</p><p class="practice-note">练习总时长单独设置；总时间到后，完成当前单词再结束。</p></section>`);
-  await PhoneticsUI.mountSettings();if(route!=='settings')return;
-  const panel=document.createElement('section');panel.className='card prize-settings';panel.innerHTML='<h2>亲子转盘奖品</h2><p>正在读取奖品…</p>';$('.settings-actions').before(panel);
+  const actions = $('.settings-actions');
+  const phoneticsSettings = PhoneticsUI.mountSettings();
+  const panel = document.createElement('section');
+  panel.className = 'card prize-settings';
+  panel.innerHTML = '<h2>亲子转盘奖品</h2><p>正在读取奖品…</p>';
+  actions.before(panel);
+  const rankGuide = $('#cloud-rank-guide-template');
+  if (rankGuide) actions.before(rankGuide.content.cloneNode(true));
   try{
     const config=await api('/api/rewards/config');if(route!=='settings'||!panel.isConnected)return;
     const prizes=config.prizes.map(p=>config.presets.find(preset=>preset.icon===p.icon)||p);
@@ -156,6 +159,7 @@ async function renderSettings(){
       <form id="prize-settings-form" data-revision="${esc(config.revision)}"><div class="prize-edit-grid">${prizes.map((p,i)=>`<fieldset class="prize-editor"><legend>奖品 ${i+1}</legend><div class="prize-fields"><label for="prize-icon-${i}">图标<select id="prize-icon-${i}" name="icon-${i}" required>${config.presets.map(preset=>`<option value="${esc(preset.icon)}" data-name="${esc(preset.name)}" data-detail="${esc(preset.detail)}" ${preset.icon===p.icon?'selected':''}>${esc(preset.icon)}</option>`).join('')}</select></label><label for="prize-name-${i}">奖品名称<output id="prize-name-${i}">${esc(p.name)}</output></label><label class="prize-detail-field" for="prize-detail-${i}">活动说明<output id="prize-detail-${i}">${esc(p.detail)}</output></label></div></fieldset>`).join('')}</div>
       <div class="prize-save-row"><button type="submit" class="primary">保存奖品设置</button><span id="prize-save-status" role="status">选择图标自动填写活动，保存后生效。</span></div></form>`;
   }catch(error){if(panel.isConnected)panel.innerHTML=`<h2>亲子转盘奖品</h2><p role="alert">${esc(error.message)}</p><button class="secondary" data-action="settings">重新加载</button>`;}
+  finally { await phoneticsSettings; }
 }
 function dictationSettingNote(){return prefs.dictationMode==='manual'?'每词不限时，写满后可修改；按 Enter 提交，判分后自动进入下一词。':'可设置 1–300 秒。第二遍朗读结束后计时；写满或到时自动进入下一词，未写完判错。';}
 async function savePrizeSettings(form){
@@ -403,7 +407,22 @@ async function playRankEntrance(table, learner) {
   }, {once: true});
 }
 
-async function renderRanking(){
+let rankingEntries = null;
+let rankingRequest = null;
+
+function fetchRanking() {
+  if (!rankingRequest) {
+    rankingRequest = api('/api/leaderboard')
+      .then(({entries}) => {
+        rankingEntries = entries;
+        return entries;
+      })
+      .finally(() => { rankingRequest = null; });
+  }
+  return rankingRequest;
+}
+
+async function renderRanking() {
   main.innerHTML=`
     <div class="page-heading">
       <div>
@@ -421,40 +440,55 @@ async function renderRanking(){
         </table>
       </div>
     </section>`;
-  const status=$('#cloud-ranking-status'), refreshButton=$('#cloud-ranking-refresh');
-  const table=$('.cloud-rank-table'), rows=table.querySelector('tbody');
+  const status = $('#cloud-ranking-status');
+  const refreshButton = $('#cloud-ranking-refresh');
+  const table = $('.cloud-rank-table');
+  const rows = table.querySelector('tbody');
+  let renderedRows = '';
   let hasLoaded = false;
 
-  async function loadRanking(){
-    if(refreshButton.disabled)return;
-    refreshButton.disabled=true;
-    status.textContent='正在读取积分…';
-    table.hidden=true;
-    try{
-      const {entries}=await api('/api/leaderboard');
-      if (route !== 'ranking' || !table.isConnected) return;
-      rows.innerHTML=entries.map(row=>`
+  function showRows(entries) {
+    const markup = entries.map(row => `
         <tr class="${row.is_self?'current-learner':''}">
           <td>${esc(row.rank)}</td>
           <td>${rankingName(row)}</td>
           <td>${esc(row.points)}</td>
         </tr>`).join('');
-      table.hidden=!entries.length;
-      status.textContent=entries.length?'':'暂时没有排名。';
+    if (markup !== renderedRows) {
+      rows.innerHTML = markup;
+      renderedRows = markup;
+    }
+    table.hidden = entries.length === 0;
+  }
+
+  async function loadRanking() {
+    if (refreshButton.disabled) return;
+    refreshButton.disabled = true;
+    status.textContent = table.hidden ? '正在读取积分…' : '';
+    try {
+      const entries = await fetchRanking();
+      if (route !== 'ranking' || !table.isConnected) return;
+      showRows(entries);
+      status.textContent = entries.length ? '' : '暂时没有排名。';
       if (!hasLoaded) {
         hasLoaded = true;
         const learner = entries.find(row => row.is_self);
         if (learner?.tier?.entrance) playRankEntrance(table, learner);
       }
-    }catch(error){
-      status.textContent=error.name==='AbortError'?'榜单加载超时，请刷新重试。':(error.message||'榜单暂时无法加载。');
-    }finally{
-      refreshButton.disabled=false;
+    } catch (error) {
+      const message = error.name === 'AbortError'
+        ? '榜单加载超时，请刷新重试。'
+        : error.message || '榜单暂时无法加载。';
+      status.textContent = table.hidden ? message : '榜单更新失败，当前显示上次的积分。';
+    } finally {
+      refreshButton.disabled = false;
     }
   }
 
-  refreshButton.addEventListener('click',loadRanking);
-  $('#cloud-ranking-title').focus({preventScroll:true});
+  if (rankingEntries) showRows(rankingEntries);
+  refreshButton.addEventListener('click', loadRanking);
+  window.scrollTo(0, 0);
+  $('#cloud-ranking-title').focus({preventScroll: true});
   await loadRanking();
 }
 const samePrize=(a,b)=>['name','icon','detail'].every(key=>a?.[key]===b?.[key]);

@@ -162,15 +162,20 @@ class Accounts(DurableObject):
         if len(rows) > 999:
             return reply({'error': '账号数量已超过当前排行榜的处理上限'}, 503)
 
-        async def score(row):
-            response = await stub(self.env.LEARNERS, row['uid']).fetch('https://wordisle.invalid/internal/score')
-            if not response.ok:
-                raise RuntimeError('Learner score unavailable')
-            return json.loads(await response.text())['points']
+        scores = [0] * len(rows)
+        pending_rows = iter(enumerate(rows))
 
-        scores = []
-        for offset in range(0, len(rows), 4):
-            scores.extend(await asyncio.gather(*(score(row) for row in rows[offset:offset+4])))
+        # Refill each of the four request slots as soon as its response is read.
+        async def collect_scores():
+            for index, row in pending_rows:
+                response = await stub(self.env.LEARNERS, row['uid']).fetch('https://wordisle.invalid/internal/score')
+                if not response.ok:
+                    raise RuntimeError('Learner score unavailable')
+                scores[index] = json.loads(await response.text())['points']
+
+        async with asyncio.TaskGroup() as collectors:
+            for _ in range(min(4, len(rows))):
+                collectors.create_task(collect_scores())
         ordered = sorted(zip(rows, scores), key=lambda item: -item[1])
         entries = []
         rank, previous_points = 0, None
