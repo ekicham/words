@@ -6,6 +6,7 @@
   profileButton.className = 'cloud-profile';
   profileButton.setAttribute('aria-haspopup', 'dialog');
   profileButton.innerHTML = '<span class="avatar" aria-hidden="true">W</span><span class="cloud-profile-name">个人资料</span>';
+  const profileName = profileButton.querySelector('.cloud-profile-name');
   $('.topbar-right .avatar').replaceWith(profileButton);
 
   const rankingButton = document.createElement('button');
@@ -41,7 +42,11 @@
 
   function showProfile(next) {
     profile = next;
-    $('.cloud-profile-name').textContent = profile.display_name;
+    profileName.textContent = profile.display_name;
+    profileName.dataset.displayName = profile.display_name;
+    const preview = $('#cloud-colorful-name-preview');
+    if (preview) preview.textContent = profile.display_name;
+    syncColorfulName();
     $('.cloud-profile .avatar').textContent = Array.from(profile.display_name)[0].toUpperCase();
     profileButton.title = '个人资料：' + profile.display_name;
   }

@@ -41,6 +41,7 @@ if (!prefs || typeof prefs !== 'object' || Array.isArray(prefs)) prefs={};
 let data, session, route='home', currentReport, busy=false, pending=null, clockAt=0, clockRemaining=0, locationRevision=0;
 let sound= prefs.sound !== false, voiceToken=0, player=null, audioDone=null, speechAbort=null, toastTimer;
 let rewardBusy=false;
+let colorfulNameBusy = false;
 const speechRates=[.75,1,1.25,1.5];
 let speechRate=speechRates.includes(prefs.speechRate)?prefs.speechRate:1;
 prefs.learningOrder=prefs.learningOrder==='sequential'?'sequential':'random';
@@ -77,7 +78,21 @@ function header(title){
   $('#mistake-count').textContent=data?.summary?.mistakes ?? 0;
 }
 function sync(s){ session=s;data.active=s.status==='active'?s:null;clockAt=performance.now();clockRemaining=Math.max(0,s.deadline-s.now);serverOffset=s.now*1000-Date.now();draftRevision=Math.max(s.current?.draft_revision||0,draftRevision); }
-async function refresh(){data=await api('/api/bootstrap');header();}
+function syncColorfulName() {
+  const owned = data?.colorful_name?.owned === true;
+  $('.cloud-profile-name')?.classList.toggle('cloud-colorful-name', owned);
+  if (owned) $('.current-learner .cloud-ranking-display-name')?.classList.add('cloud-colorful-name');
+}
+async function refresh() {
+  let next = await api('/api/bootstrap');
+  // A refresh started before the redemption can finish after it.
+  if (data?.colorful_name?.owned && next.colorful_name?.owned === false) {
+    next = await api('/api/bootstrap');
+  }
+  data = next;
+  syncColorfulName();
+  header();
+}
 async function navigate(view){
   PhoneticsUI.leave();leaveFocus();stopVoice();route=view;header();
   try{
@@ -141,9 +156,72 @@ async function start(mode='learn',bookId){
   finally{busy=false;}
 }
 async function resume(){enterFocus();try{sync(await api(`/api/session/${data.active.id}`));pending=null;if(session.status==='active'){renderPractice();await speakCurrent();}else await showReport(session.id);}catch(error){leaveFocus();toast(error.message);}}
+function showColorfulNameSettings(panel, message = '') {
+  const {cost, owned} = data.colorful_name;
+  const balance = data.summary.available_stars;
+  const format = value => value.toLocaleString('zh-CN');
+  const shortfall = cost - balance;
+  const name = $('.cloud-profile-name')?.dataset.displayName || '词屿学员';
+  const redeem = owned
+    ? '<strong class="cloud-colorful-owned">已兑换 · 使用中</strong>'
+    : `<button class="primary" type="button" data-action="redeem-colorful-name"
+        aria-describedby="cloud-colorful-name-status" ${shortfall > 0 || colorfulNameBusy ? 'disabled' : ''}>
+        ${colorfulNameBusy ? '正在兑换…' : `${format(cost)} 星星兑换`}
+      </button>`;
+  panel.innerHTML = `
+    <div class="cloud-colorful-details">
+      <h2 id="cloud-colorful-name-heading">炫彩名字</h2>
+      <p>兑换一次，永久显示在个人资料和积分排行榜。</p>
+      <div class="cloud-colorful-actions">
+        ${redeem}
+        <span>可用星星 <b>${format(balance)}</b></span>
+      </div>
+      <p id="cloud-colorful-name-status" role="status">${esc(message || (!owned && shortfall > 0 ? `还差 ${format(shortfall)} 星` : ''))}</p>
+    </div>
+    <figure class="cloud-colorful-preview">
+      <figcaption>名字预览</figcaption>
+      <strong id="cloud-colorful-name-preview" class="cloud-colorful-name">${esc(name)}</strong>
+    </figure>`;
+}
+
+async function redeemColorfulName(button) {
+  if (colorfulNameBusy || route !== 'settings' || data.colorful_name?.owned) return;
+  colorfulNameBusy = true;
+  button.disabled = true;
+  button.textContent = '正在兑换…';
+  $('#cloud-colorful-name-status').textContent = '';
+  let message = '';
+  try {
+    const {colorful_name, wallet} = await api('/api/rewards/colorful-name', {});
+    data.colorful_name = colorful_name;
+    data.summary.available_stars = wallet.available;
+    data.summary.spent_stars = wallet.spent;
+    syncColorfulName();
+  } catch (error) {
+    message = error.status && error.status < 500
+      ? error.message
+      : '暂未确认兑换结果，可以重试。';
+    if (error.status === 400) {
+      try { await refresh(); } catch {}
+    }
+  } finally {
+    colorfulNameBusy = false;
+    const panel = $('#cloud-colorful-name-settings');
+    if (panel) showColorfulNameSettings(panel, message);
+  }
+}
+
 async function renderSettings(){
   main.innerHTML=`<div class="page-heading"><h1>设置</h1></div><section class="card settings-card"><div class="setting-row"><label for="setting-sound">朗读声音</label><input id="setting-sound" type="checkbox" role="switch" ${sound?'checked':''}></div><div class="setting-row"><label for="speech-rate">朗读语速</label><select id="speech-rate">${speechRates.map(r=>`<option value="${r}" ${r===speechRate?'selected':''}>${r}×${r<1?' 慢速':r===1?' 正常':r===1.25?' 稍快':' 快速'}</option>`).join('')}</select></div></section><div class="settings-actions">${data.active?'<button class="primary" data-action="resume">继续探险</button>':'<button class="primary" data-action="home">回到首页</button>'}</div>`;
   $('.settings-actions').insertAdjacentHTML('beforebegin',`<section class="card settings-card dictation-settings"><h2>听写设置</h2><p class="practice-note">英文听写、中文听写共用。自动保存，下次开始练习生效。</p><div class="setting-row"><label for="dictation-mode">听写模式</label><select id="dictation-mode"><option value="auto" ${prefs.dictationMode==='auto'?'selected':''}>自动模式</option><option value="manual" ${prefs.dictationMode==='manual'?'selected':''}>手动模式</option></select></div><div class="setting-row" id="dictation-duration-row" ${prefs.dictationMode==='manual'?'hidden':''}><label for="dictation-seconds">每词倒计时</label><div class="duration-control"><input id="dictation-seconds" type="number" min="1" max="300" step="1" required value="${prefs.dictationSeconds}" aria-describedby="dictation-setting-note"><span>秒</span></div></div><p class="practice-note" id="dictation-setting-note">${dictationSettingNote()}</p><p class="practice-note">练习总时长单独设置；总时间到后，完成当前单词再结束。</p></section>`);
+  if (data.cloud && data.colorful_name) {
+    const namePanel = document.createElement('section');
+    namePanel.className = 'card cloud-colorful-settings';
+    namePanel.id = 'cloud-colorful-name-settings';
+    namePanel.setAttribute('aria-labelledby', 'cloud-colorful-name-heading');
+    showColorfulNameSettings(namePanel);
+    $('.settings-card').after(namePanel);
+  }
   const actions = $('.settings-actions');
   const phoneticsSettings = PhoneticsUI.mountSettings();
   const panel = document.createElement('section');
@@ -343,12 +421,17 @@ function renderHistory(){
   const recent=history.slice(0,8).reverse();const max=Math.max(1,...recent.map(r=>r.solved));
   main.innerHTML+=`<section class="card"><h3>最近 ${recent.length} 次 · 成功拼写词数</h3><div class="history-chart" aria-label="近期完成单词数量">${recent.map(r=>`<div class="chart-column"><span>${r.solved}</span><div class="bar" style="height:${r.solved/max*90}px"></div><small>${new Date(r.started*1000).toLocaleDateString('zh-CN',{month:'numeric',day:'numeric'})}</small></div>`).join('')}</div><div class="table-wrap"><table><thead><tr><th>练习时间 / 教材</th><th>首轮首次正确率</th><th>收获</th><th></th></tr></thead><tbody>${history.map(r=>`<tr><td><strong>${date(r.started)}</strong><small>${esc(r.book.title)} · ${practiceNames[r.practice_type]}${r.mode==='review'?' · 错词重练':''}</small></td><td>${pct(r.first_correct,r.attempted)}</td><td>${r.solved} 词 · ${r.stars} 星</td><td><button class="plain" data-report="${r.id}">看报告 →</button></td></tr>`).join('')}</tbody></table></div></section>`;
 }
+function rankingDisplayName(row) {
+  const colorful = row.colorful_name || (row.is_self && data?.colorful_name?.owned);
+  return `<span class="cloud-ranking-display-name${colorful ? ' cloud-colorful-name' : ''}">${esc(row.display_name)}</span>`;
+}
+
 function rankingName(row){
   const tier=row.tier;
   const badge=tier
     ? `<img class="cloud-rank-badge" src="${esc(tier.badge)}" alt="${esc(tier.name)}" title="${esc(tier.name)}" width="36" height="36" decoding="async" loading="lazy">`
     : '<span class="cloud-rank-badge" aria-hidden="true"></span>';
-  return `<span class="cloud-rank-name">${badge}<span>${esc(row.display_name)}${row.is_self?' <small>（你）</small>':''}</span></span>`;
+  return `<span class="cloud-rank-name">${badge}<span>${rankingDisplayName(row)}${row.is_self?' <small>（你）</small>':''}</span></span>`;
 }
 
 async function playRankEntrance(table, learner) {
@@ -393,7 +476,7 @@ async function playRankEntrance(table, learner) {
       </div>
       <div class="cloud-rank-entrance-copy">
         <h2 id="cloud-rank-entrance-title">${esc(learner.tier.name)}</h2>
-        <p id="cloud-rank-entrance-learner">${esc(learner.display_name)} · ${esc(points)} 分</p>
+        <p id="cloud-rank-entrance-learner">${rankingDisplayName(learner)} · ${esc(points)} 分</p>
       </div>
     </div>`;
   dialog.querySelector('.cloud-rank-entrance-emblem').append(badge);
@@ -655,6 +738,7 @@ main.addEventListener('click',async event=>{
     const action=button.dataset.action;
     if(['phonetics','home','library','history','mistakes','settings','completed','today','rewards'].includes(action))return await navigate(action);
     if(action==='spin-reward')return await spinReward();
+    if(action==='redeem-colorful-name')return await redeemColorfulName(button);
     if(action==='start')return await start();
     if(action==='resume')return await resume();
     if(action==='fullscreen'){if(document.body.classList.contains('focus-mode'))leaveFocus();else enterFocus();return;}

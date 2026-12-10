@@ -18,6 +18,93 @@
 .cloud-profile .avatar { flex: 0 0 auto; }
 .cloud-profile-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+:root {
+  --colorful-name-on-light: linear-gradient(96deg, #a21d65 2%, #a83f46 48%, #805700 98%);
+  --colorful-name-on-dark: linear-gradient(96deg, #ff76ad 2%, #ffac9f 48%, #ffe19a 98%);
+  --colorful-name-gradient: var(--colorful-name-on-light);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root { --colorful-name-gradient: var(--colorful-name-on-dark); }
+}
+
+.cloud-colorful-preview, .cloud-rank-entrance {
+  --colorful-name-gradient: var(--colorful-name-on-dark);
+}
+
+.cloud-colorful-name { font-weight: 700; }
+
+@supports (background-clip: text) or (-webkit-background-clip: text) {
+  .cloud-colorful-name {
+    background-image: var(--colorful-name-gradient);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+}
+
+@media (forced-colors: active) {
+  .cloud-colorful-name { background: none; color: CanvasText; }
+}
+
+.cloud-colorful-settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, .85fr);
+  align-items: center;
+  gap: 20px;
+  max-width: 1100px;
+  margin-top: 24px;
+}
+
+.cloud-colorful-details p { margin-top: 6px; color: var(--muted); font-size: 13px; }
+
+.cloud-colorful-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-top: 14px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.cloud-colorful-actions b { color: var(--ink); font-variant-numeric: tabular-nums; }
+
+.cloud-colorful-owned {
+  border-radius: 12px;
+  padding: 8px 12px;
+  background: var(--mint);
+  color: var(--dark);
+}
+
+#cloud-colorful-name-status:empty { display: none; }
+
+.cloud-colorful-preview {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  margin: 0;
+  padding: 18px;
+  border: 1px solid #a184675e;
+  border-radius: 16px;
+  background: radial-gradient(ellipse at 78% 0%, #463322, transparent 72%),
+    linear-gradient(108deg, #331b2e, #202334 58%, #27202b);
+  color: #f6ddcc;
+  text-align: center;
+}
+
+.cloud-colorful-preview figcaption { font-size: 12px; color: #e3c6c0; }
+.cloud-colorful-preview strong {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: clamp(21px, 3vw, 32px);
+  filter: drop-shadow(0 0 6px #ff59784d);
+}
+
+@media (max-width: 720px) {
+  .cloud-colorful-settings { grid-template-columns: minmax(0, 1fr); }
+}
+
 .cloud-ranking-link > span { color: var(--green); font-size: 17px; }
 
 .cloud-rank-guide { max-width: 1100px; margin-top: 24px; }

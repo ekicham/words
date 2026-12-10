@@ -21,6 +21,7 @@ from phonetics import Phonetics
 
 ROOT = Path(__file__).resolve().parent
 DRAW_COST = 800
+COLORFUL_NAME_COST = 5_000
 FAMILY_PRIZES = [
     dict(name='桌游时光', icon='🎲', detail='选一款喜欢的桌游，和家人一起玩 30 分钟。'),
     dict(name='公园散步', icon='🌿', detail='和家人散步 30 分钟，分享今天最开心的一件事。'),
@@ -117,6 +118,10 @@ def earned_total(db, *, has_result=True):
     return row[0]
 
 
+def has_colorful_name(db):
+    return db.execute("SELECT 1 FROM star_unlocks WHERE product='colorful-name'").fetchone() is not None
+
+
 class App:
     def __init__(self, path, now=time.time, seed=True, *, resources=None, day_offset_hours=None, lesson_factory=Phonetics):
         self.path, self.now = Path(path), now
@@ -156,6 +161,8 @@ class App:
                     cost INTEGER NOT NULL CHECK(cost>0), created_at REAL NOT NULL, redeemed_at REAL);
                 CREATE TABLE IF NOT EXISTS reward_config (
                     id INTEGER PRIMARY KEY CHECK(id=1), prizes TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS star_unlocks (
+                    product TEXT PRIMARY KEY, cost INTEGER NOT NULL CHECK(cost>0), created_at REAL NOT NULL);
                 CREATE INDEX IF NOT EXISTS items_word ON items(word_id, id);
                 CREATE INDEX IF NOT EXISTS attempts_item ON attempts(item_id);
             ''')
@@ -533,8 +540,18 @@ class App:
 
     def _wallet(self, db):
         earned = earned_total(db)
-        spent = db.execute('SELECT COALESCE(SUM(cost),0) FROM rewards').fetchone()[0]
+        spent = db.execute('''SELECT COALESCE((SELECT SUM(cost) FROM rewards), 0)
+            + COALESCE((SELECT SUM(cost) FROM star_unlocks), 0)''').fetchone()[0]
         return dict(earned=earned, spent=spent, available=earned-spent)
+
+    def redeem_colorful_name(self):
+        with self.db() as db:
+            if not has_colorful_name(db):
+                if self._wallet(db)['available'] < COLORFUL_NAME_COST:
+                    raise ValueError(f'可用星星不足，兑换需要 {COLORFUL_NAME_COST:,} 星')
+                db.execute("INSERT INTO star_unlocks VALUES ('colorful-name', ?, ?)",
+                           (COLORFUL_NAME_COST, self.now()))
+            return dict(colorful_name=dict(owned=True, cost=COLORFUL_NAME_COST), wallet=self._wallet(db))
 
     def _reward(self, row):
         result = dict(row)

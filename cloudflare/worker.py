@@ -13,7 +13,7 @@ from urllib.parse import urlparse, parse_qs
 from workers import WorkerEntrypoint, DurableObject, Response
 from js import Object, Response as JSResponse, fetch as js_fetch
 from pyodide.ffi import to_js
-from app import App, earned_total, province_from_geo
+from app import App, COLORFUL_NAME_COST, earned_total, has_colorful_name, province_from_geo
 from phonetics import Phonetics, ENGINE, NOTICE, signed_request, parse_assessment
 from resources import RESOURCES
 from ranks import BADGE_PATHS, tier_for_points
@@ -162,7 +162,7 @@ class Accounts(DurableObject):
         if len(rows) > 999:
             return reply({'error': '账号数量已超过当前排行榜的处理上限'}, 503)
 
-        scores = [0] * len(rows)
+        scores = [None] * len(rows)
         pending_rows = iter(enumerate(rows))
 
         # Refill each of the four request slots as soon as its response is read.
@@ -171,20 +171,24 @@ class Accounts(DurableObject):
                 response = await stub(self.env.LEARNERS, row['uid']).fetch('https://wordisle.invalid/internal/score')
                 if not response.ok:
                     raise RuntimeError('Learner score unavailable')
-                scores[index] = json.loads(await response.text())['points']
+                scores[index] = json.loads(await response.text())
 
         async with asyncio.TaskGroup() as collectors:
             for _ in range(min(4, len(rows))):
                 collectors.create_task(collect_scores())
-        ordered = sorted(zip(rows, scores), key=lambda item: -item[1])
+        ordered = sorted(zip(rows, scores), key=lambda item: -item[1]['points'])
         entries = []
         rank, previous_points = 0, None
-        for position, (row, points) in enumerate(ordered, 1):
+        for position, (row, score) in enumerate(ordered, 1):
+            points = score['points']
             if points != previous_points:
                 rank, previous_points = position, points
             public_name = row['display_name'] or '学员 '+hashlib.sha256(row['uid'].encode()).hexdigest()[:8].upper()
-            entries.append(dict(rank=rank, display_name=public_name, points=points,
-                                tier=tier_for_points(points), is_self=row['uid'] == uid))
+            entry = dict(rank=rank, display_name=public_name, points=points,
+                         tier=tier_for_points(points), is_self=row['uid'] == uid)
+            if score.get('colorful_name'):
+                entry['colorful_name'] = True
+            entries.append(entry)
         return reply({'entries': entries})
 
     async def account_request(self, request, path):
@@ -293,6 +297,8 @@ class Learner(DurableObject):
                 if path == '/api/bootstrap':
                     result.update(cloud=True, native_voice=False,
                                   practice_ads_enabled=setting(self.env, 'PRACTICE_ADS_ENABLED') == '1')
+                    with app.db() as db:
+                        result['colorful_name'] = dict(cost=COLORFUL_NAME_COST, owned=has_colorful_name(db))
                 return result
             if path == '/api/completed-words': return app.completed_words(query.get('scope',['all'])[0])
             if path == '/api/words': return app.vocabulary(query.get('book_id',[''])[0])
@@ -307,6 +313,8 @@ class Learner(DurableObject):
             match = re.fullmatch(r'/api/phonetics/tests/([a-f0-9]{32})(?:/audio/(\d+))?', path)
             if match: return lesson.audio(match[1],int(match[2])) if match[2] else lesson.state(match[1])
         if method == 'POST':
+            if path == '/api/rewards/colorful-name':
+                return app.redeem_colorful_name()
             routes = {'/api/start':app.start, '/api/import':app.import_book,
                       '/api/rewards/draw':app.draw_reward, '/api/rewards/config':app.save_reward_config,
                       '/api/phonetics/tests':lesson.start, '/api/phonetics/config':lesson.configure}
@@ -325,8 +333,11 @@ class Learner(DurableObject):
                 db = Connection(self.ctx.storage.sql)
                 # Ranking an unused account must not create/seed its learning database.
                 columns = {row['name'] for row in db.execute('PRAGMA table_info(items)')}
-                points = earned_total(db, has_result='result' in columns) if columns else 0
-                return reply({'points': points})
+                if not columns:
+                    return reply({'points': 0})
+                points = earned_total(db, has_result='result' in columns)
+                has_unlocks = self.app is not None or db.execute('PRAGMA table_info(star_unlocks)').fetchone() is not None
+                return reply({'points': points, 'colorful_name': has_unlocks and has_colorful_name(db)})
             if self.app is None:
                 self.app = self.ctx.storage.transactionSync(lambda: CloudApp(self.ctx.storage, self.env))
             data = await body_json(request) if request.method == 'POST' else {}

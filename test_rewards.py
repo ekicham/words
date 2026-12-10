@@ -7,6 +7,39 @@ from app import App
 
 
 class FamilyRewards(unittest.TestCase):
+    def test_colorful_name_uses_available_stars_and_only_charges_once(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'colorful-name.sqlite3'
+            app = App(path, now=lambda: 1000, seed=False)
+            app.import_book(dict(id='style-test', title='测试', publisher='测试', edition='测试', grade=6,
+                term='上', source_url='https://example.com', words=[dict(english='Monday', meaning='星期一', unit='Unit 1')]))
+            with app.db() as db:
+                db.execute("""INSERT INTO sessions
+                    (id,book_id,province,started,deadline,ended,minutes,position,status,mode)
+                    VALUES ('style-session','style-test','浙江省',100,1000,1000,15,570,'finished','learn')""")
+                word_id = db.execute('SELECT id FROM words').fetchone()[0]
+                db.executemany("""INSERT INTO items (session_id,position,word_id,tries,solved)
+                    VALUES ('style-session',?,?,1,1)""", [(i, word_id) for i in range(580)])
+
+            revision = app.reward_config()['revision']
+            app.draw_reward(dict(request_id='first', config_revision=revision))
+            self.assertEqual(app.rewards()['wallet']['available'], 4900)
+            with self.assertRaisesRegex(ValueError, '可用星星不足'):
+                app.redeem_colorful_name()
+            with app.db() as db:
+                db.execute("UPDATE sessions SET position=580 WHERE id='style-session'")
+
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                results = list(pool.map(lambda _: app.redeem_colorful_name(), range(2)))
+            expected = dict(colorful_name=dict(owned=True, cost=5000), wallet=dict(earned=5800, spent=5800, available=0))
+            self.assertEqual(results, [expected, expected])
+            reopened = App(path, now=lambda: 1001, seed=False)
+            self.assertEqual(reopened.redeem_colorful_name(), expected)
+            self.assertEqual(len(reopened.rewards()['draws']), 1)
+            self.assertEqual(reopened.bootstrap()['summary']['stars'], 5800)
+            with self.assertRaisesRegex(ValueError, '星星不足'):
+                reopened.draw_reward(dict(request_id='too-late', config_revision=revision))
+
     def test_prize_settings_persist_and_preserve_awarded_prizes(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'settings.sqlite3'

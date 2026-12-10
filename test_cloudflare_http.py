@@ -54,6 +54,7 @@ def run():
         assert image == Path('static' + path).read_bytes(), path
     assert a.call('/api/leaderboard')[0]==401
     assert a.call('/api/auth/me')[0]==401
+    assert a.call('/api/rewards/colorful-name', {})[0]==401
     assert a.call('/api/auth/register',{},origin='https://evil.example')[0]==403
     names=['test-'+secrets.token_hex(5) for _ in range(2)]
     password='test-password-'+secrets.token_hex(10)
@@ -80,6 +81,8 @@ def run():
     aa,bb=a.ok('/api/bootstrap'),b.ok('/api/bootstrap')
     assert len(aa['books'])==17 and aa['summary']['stars']==0
     assert aa['cloud'] and not aa['native_voice']
+    assert aa['colorful_name']=={'cost':5000, 'owned':False}
+    assert a.call('/api/rewards/colorful-name', {'cost':1})[0]==400
     pack=dict(id='cloud-test',title='云端测试',publisher='测试',edition='测试',grade=3,term='上',source_url='https://example.com',words=[dict(english='apple',meaning='苹果',unit='Unit 1'),dict(english='banana',meaning='香蕉',unit='Unit 1')])
     a.ok('/api/import',pack)
     assert len(a.ok('/api/bootstrap')['books'])==18
