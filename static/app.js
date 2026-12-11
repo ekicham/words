@@ -359,12 +359,99 @@ async function act(action, answer){
   }finally{busy=false;}
 }
 function stopVoice(){voiceToken++;dictationSubmitQueued=false;speechAbort?.abort();if(player){player.pause();player=null;}if(audioDone){audioDone();audioDone=null;}window.speechSynthesis?.cancel();}
-async function browserVoice(lang,token){
-  for(let i=0;i<30&&token===voiceToken;i++){
-    const selected=speechSynthesis.getVoices().find(v=>v.lang.toLowerCase().startsWith(lang.slice(0,2).toLowerCase()));
-    if(selected)return selected;
-    await new Promise(resolve=>setTimeout(resolve,100));
+async function browserVoices(synth, lang, token) {
+  const locale = lang.toLowerCase().replace('_', '-');
+  const language = locale.split('-')[0];
+  const priority = voice => (voice.localService === true ? 2 : 0)
+    + Number(voice.lang.toLowerCase().replace('_', '-') === locale);
+  for (let attempt = 0; attempt < 30 && token === voiceToken; attempt++) {
+    const voices = synth.getVoices().filter(voice => voice.lang.toLowerCase().split(/[-_]/)[0] === language);
+    if (voices.length) return voices.sort((left, right) => priority(right) - priority(left));
+    await new Promise(resolve => setTimeout(resolve, 100));
   }
+  return [];
+}
+
+function playBrowserVoice(synth, voice, selected) {
+  return new Promise((resolve, reject) => {
+    const speech = new SpeechSynthesisUtterance(voice.text);
+    speech.lang = voice.lang;
+    speech.voice = selected;
+    speech.rate = speechRate;
+    let started = false;
+    let timeout;
+
+    function finish(code) {
+      clearTimeout(timeout);
+      speech.onstart = speech.onend = speech.onerror = null;
+      if (code) {
+        const error = new Error(code);
+        error.started = started;
+        reject(error);
+      } else {
+        resolve();
+      }
+    }
+
+    function timedOut() {
+      finish('speech-timeout');
+      synth.cancel();
+    }
+
+    audioDone = () => finish();
+    speech.onstart = () => {
+      started = true;
+      clearTimeout(timeout);
+      timeout = setTimeout(timedOut, Math.max(30_000, voice.text.length * 700));
+    };
+    speech.onend = () => finish();
+    speech.onerror = event => finish(event.error || 'synthesis-failed');
+    timeout = setTimeout(timedOut, 6_000);
+    try {
+      synth.speak(speech);
+    } catch (error) {
+      finish(error.name === 'NotAllowedError' ? 'not-allowed' : 'synthesis-failed');
+    }
+  });
+}
+
+async function speakWithBrowser(voice, token) {
+  const synth = window.speechSynthesis;
+  if (!synth || typeof SpeechSynthesisUtterance !== 'function') {
+    throw new Error('当前浏览器没有语音功能，请用 Edge 或 Chrome 打开词屿');
+  }
+  const language = voice.lang.toLowerCase().startsWith('zh') ? '中文' : '英文';
+  const missingVoice = '未找到' + language + '语音，请在系统设置中添加对应语音后重开浏览器';
+  const candidates = await browserVoices(synth, voice.lang, token);
+  if (token !== voiceToken) return;
+  if (!candidates.length) throw new Error(missingVoice);
+
+  let failure;
+  const retryUntil = performance.now() + 12_000;
+  for (const selected of candidates) {
+    if (token !== voiceToken) return;
+    try {
+      await playBrowserVoice(synth, voice, selected);
+      return;
+    } catch (error) {
+      failure = error;
+      if (error.started || performance.now() >= retryUntil ||
+          ['not-allowed', 'audio-busy', 'audio-hardware'].includes(error.message)) break;
+    } finally {
+      if (token === voiceToken) audioDone = null;
+    }
+  }
+  const messages = {
+    'not-allowed': '浏览器阻止了自动朗读，请点击播放按钮重试',
+    'audio-busy': '播放设备正在被占用，请检查系统的音频输出',
+    'audio-hardware': '浏览器找不到播放设备，请检查扬声器和系统的音频输出',
+    'voice-unavailable': missingVoice,
+    'language-unavailable': missingVoice,
+    'synthesis-unavailable': missingVoice,
+    'network': '语音服务连接失败，请检查网络或在系统设置中添加离线语音',
+    'speech-timeout': '语音服务没有响应，请点击播放按钮重试',
+  };
+  throw new Error(messages[failure.message] || '朗读未完成，请点击播放按钮重试');
 }
 async function speakCurrent(){
   stopVoice();const dictation=isDictation();if((!sound&&!dictation)||route!=='practice'||!session?.current||(dictation&&session.current.phase!=='listening'))return;
@@ -382,10 +469,7 @@ async function speakCurrent(){
       if(!response.ok)throw new Error('语音未能播放，请点击“再听一遍”重试');
       if(response.headers.get('Content-Type').includes('application/json')){
         const voice=await response.json();if(token!==voiceToken)return;
-        if(!window.speechSynthesis)throw new Error('当前浏览器没有语音功能，请更换浏览器');
-        const selected=await browserVoice(voice.lang,token);if(token!==voiceToken)return;
-        if(!selected)throw new Error('未找到'+(lang==='en'?'英文':'中文')+'语音，请在系统中安装对应语音');
-        try{await new Promise((resolve,reject)=>{audioDone=resolve;const speech=new SpeechSynthesisUtterance(voice.text);speech.lang=voice.lang;speech.voice=selected;speech.rate=speechRate;speech.onend=resolve;speech.onerror=()=>reject(new Error('朗读未完成，请重播'));speechSynthesis.speak(speech);});}finally{if(token===voiceToken)audioDone=null;}
+        await speakWithBrowser(voice, token);
       }else{
         const blob=await response.blob();if(token!==voiceToken)return;
         const url=URL.createObjectURL(blob);player=new Audio(url);player.playbackRate=speechRate;player.preservesPitch=true;
@@ -408,7 +492,16 @@ async function speakCurrent(){
         if(dictationSubmitQueued||(!isManualDictation()&&letters(draft).length===session.current.missing)){dictationSubmitQueued=false;act('answer',draft);}
       }
     }else if($('#speech-status'))$('#speech-status').textContent=data.native_voice?'本机中英文合成语音 · 可离线播放':'浏览器中英文合成语音';
-  }catch(error){if(token===voiceToken&&error.name!=='AbortError'&&$('#speech-status')){$('#speech-status').textContent=error.message;$('#speech-status').classList.remove('sr-only');}}
+  } catch (error) {
+    if (token !== voiceToken || error.name === 'AbortError') return;
+    const status = $('#speech-status');
+    if (status) {
+      status.textContent = error.message;
+      status.classList.remove('sr-only');
+    }
+    const stage = $('#dictation-stage');
+    if (stage) stage.textContent = '朗读未完成';
+  }
 }
 async function showReport(id){
   leaveFocus();stopVoice();const report=await api(`/api/session/${id}/report`);currentReport=report;route='report';await refresh();header();
